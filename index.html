@@ -154,12 +154,1303 @@ input[type=checkbox]{width:auto;margin:0 9px 0 0;accent-color:var(--acc)}
 <main id="app"></main>
 <nav id="nav"></nav>
 <div id="toast"></div>
-<script src="app.js"></script>
-<script src="signals.js"></script>
-<script src="hist.js"></script>
-<script src="dash.js"></script>
-<script src="tools.js"></script>
-<script src="coach.js"></script>
-<script src="boot.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=v=>Math.round(v*100)/100;
+const f2=v=>v==null||isNaN(v)?'-':Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const inr=v=>(v<0?'-':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN');
+const KEY='nsp_v1';
+const ICONS={
+  dash:'<rect x="3" y="3" width="7" height="9" rx="1.8"/><rect x="14" y="3" width="7" height="5" rx="1.8"/><rect x="14" y="12" width="7" height="9" rx="1.8"/><rect x="3" y="16" width="7" height="5" rx="1.8"/>',
+  scan:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  tools:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  port:'<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 13h18"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'
+};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+const secDef={'बँक/फायनान्स':['AXISBANK','BAJFINANCE','BAJAJFINSV','HDFCBANK','HDFCLIFE','ICICIBANK','INDUSINDBK','JIOFIN','KOTAKBANK','SBILIFE','SBIN','SHRIRAMFIN'],'IT':['HCLTECH','INFY','TCS','TECHM','WIPRO'],'ऑटो':['BAJAJ-AUTO','EICHERMOT','M&M','MARUTI'],'फार्मा/हेल्थ':['APOLLOHOSP','CIPLA','DRREDDY','SUNPHARMA'],'FMCG':['HINDUNILVR','ITC','NESTLEIND','TATACONSUM'],'मेटल/मायनिंग':['COALINDIA','HINDALCO','JSWSTEEL','TATASTEEL'],'एनर्जी/पॉवर':['NTPC','ONGC','POWERGRID','RELIANCE'],'इन्फ्रा/कॅपिटल गुड्स':['ADANIENT','ADANIPORTS','BEL','LT','ULTRACEMCO','GRASIM'],'कन्झ्युमर':['ASIANPAINT','ETERNAL','TITAN','TRENT'],'टेलिकॉम':['BHARTIARTL']};
+const SECT={};Object.entries(secDef).forEach(([k,a])=>a.forEach(s=>SECT[s]=k));
+const IND={'Information Technology':'IT','Fast Moving Consumer Goods':'FMCG','Automobile and Auto Components':'Auto','Oil Gas & Consumable Fuels':'Oil & Gas','Financial Services':'Financials','Metals & Mining':'Metals','Capital Goods':'Cap Goods','Construction Materials':'Cement','Consumer Services':'Cons. Services','Consumer Durables':'Cons. Durables','Telecommunication':'Telecom','Media Entertainment & Publication':'Media'};
+const DEF={capital:200000,riskPct:1,bodyPct:60,nearPct:2,volX:1.5,fresh:5,brokerage:0,dp:15.93,mktFilter:1};
+const SETUPS=['1W हाय','1M हाय','3M हाय','6M हाय','1Y हाय','पिव्होट ब्रेकआउट','इतर'];
+const TN={W:'1W',M:'1M',Q:'3M',H:'6M',Y:'1Y'};
+const TSET={W:'1W हाय',M:'1M हाय',Q:'3M हाय',H:'6M हाय',Y:'1Y हाय'};
+
+function load(){
+  let j=null;
+  try{j=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(!j||typeof j!=='object')j={};
+  j.candles=j.candles||{};
+  j.symbols=j.symbols||[];
+  j.trades=j.trades||[];
+  j.settings=Object.assign({},DEF,j.settings||{});
+  j.theme=j.theme||'dark';
+  j.sigLog=j.sigLog||[];j.game=j.game||{p:0,w:0,sum:0};j.watch=j.watch||[];j.coachKey=j.coachKey||'';
+  return j;
+}
+let S=load();
+let AC=null;
+/* रिमोट (GitHub वरून आलेला) डेटा: फक्त मेमरीत, localStorage मध्ये साठवत नाही */
+let R={candles:{},meta:{},idx:{},dates:[],updated:null,status:'loading',events:{},idxDates:[]};
+const getC=sym=>R.candles[sym]||S.candles[sym];
+const UNI=()=>[...new Set([...Object.keys(R.candles),...S.symbols.filter(s=>S.candles[s])])];
+function A(){if(!AC){AC=UNI().map(analyze).filter(Boolean);finishSignals(AC)}return AC}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('स्टोरेज भरलं! सेटिंग्जमधून JSON बॅकअप घे')}}
+function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.opacity=0,2600)}
+function secOf(sym){const m=R.meta[sym];if(m&&m.i)return IND[m.i]||m.i;return SECT[sym]||'इतर'}
+
+/* ---------- तारखा ---------- */
+const D=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
+const iso=d=>d.toISOString().slice(0,10);
+const wk=s=>{const d=D(s);d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return iso(d)};
+const mo=s=>s.slice(0,7);
+const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+function tdBetween(a,b){if(!a||!b||b<=a)return 0;const d=D(a),e=D(b);let n=0;while(d<e){d.setUTCDate(d.getUTCDate()+1);const w=d.getUTCDay();if(w!==0&&w!==6)n++}return n}
+function addTD(a,n){const d=D(a);while(n>0){d.setUTCDate(d.getUTCDate()+1);const w=d.getUTCDay();if(w!==0&&w!==6)n--}return iso(d)}
+function mktOpen(){const n=new Date(Date.now()+19800000),d=n.getUTCDay(),m=n.getUTCHours()*60+n.getUTCMinutes();return d>0&&d<6&&m>=555&&m<=930}
+function updTxt(){
+  if(!R.updated)return '';
+  const t=Date.parse(R.updated),age=isNaN(t)?0:Math.round((Date.now()-t)/60000);
+  return R.updated.slice(11,16)+(age>45&&mktOpen()?' (जुना)':'');
+}
+
+/* ---------- गणित ---------- */
+function pivots(H,L,C){const P=(H+L+C)/3;return{P,R1:2*P-L,S1:2*P-H,R2:P+(H-L),S2:P-(H-L),R3:2*P+(H-2*L),S3:2*P-(2*H-L),R4:3*P+(H-3*L),S4:3*P-(3*H-L),R5:4*P+(H-4*L)}}
+function prevGroup(c,keyFn){
+  const n=c.length,lk=keyFn(c[n-1].d);let i=n-1;
+  while(i>=0&&keyFn(c[i].d)===lk)i--;
+  if(i<0)return null;
+  const pk=keyFn(c[i].d),g=[];
+  while(i>=0&&keyFn(c[i].d)===pk){g.unshift(c[i]);i--}
+  return g;
+}
+function tier(level,last,near){
+  if(level==null||!isFinite(level))return null;
+  let st='no';
+  if(last.c>level)st='close';else if(last.h>level)st='wick';else if(last.c>=level*(1-near/100))st='near';
+  return{level,st,dist:(last.c/level-1)*100};
+}
+function winHigh(c,N,K){
+  const end=c.length-K,start=Math.max(0,end-N);
+  if(end-start<N*0.8)return null;
+  let m=-Infinity;for(let i=start;i<end;i++)m=Math.max(m,c[i].h);
+  return m;
+}
+function analyze(sym){
+  const raw=getC(sym);
+  if(!raw||raw.length<25)return null;
+  const c=raw.map(a=>({d:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]||0}));
+  const n=c.length,last=c[n-1],prev=c[n-2],st=S.settings;
+  const pw=prevGroup(c,wk),pm=prevGroup(c,mo);
+  const mx=g=>g?Math.max(...g.map(x=>x.h)):null;
+  const T={W:tier(mx(pw),last,st.nearPct),M:tier(mx(pm),last,st.nearPct)};
+  [['Q',63],['H',126],['Y',250]].forEach(([k,N])=>{T[k]=tier(winHigh(c,N,st.fresh),last,st.nearPct)});
+  let vr=null;
+  if(n>21){const a=c.slice(n-21,n-1).reduce((s,x)=>s+x.v,0)/20;if(a>0&&last.v>0)vr=last.v/a}
+  const ma=k=>n>=k?c.slice(n-k).reduce((s,x)=>s+x.c,0)/k:null;
+  const strong=(o,h,l,cl)=>h>l&&cl>o&&(cl-o)/(h-l)*100>=st.bodyPct;
+  const lw=c.filter(x=>wk(x.d)===wk(last.d));
+  const W={o:lw[0].o,h:Math.max(...lw.map(x=>x.h)),l:Math.min(...lw.map(x=>x.l)),c:last.c};
+  let piv=null,pmHLC=null,above=null,below=null;
+  if(pm){
+    const H=Math.max(...pm.map(x=>x.h)),L=Math.min(...pm.map(x=>x.l)),C=pm[pm.length-1].c;
+    pmHLC={H,L,C};piv=pivots(H,L,C);
+    const lv=Object.entries(piv).sort((a,b)=>a[1]-b[1]);
+    for(const e of lv){if(e[1]<=last.c)below=e}
+    above=lv.find(e=>e[1]>last.c)||null;
+  }
+  const strength=['W','M','Q','H','Y'].filter(k=>T[k]&&T[k].st==='close').length;
+  const o={sym,last,chg:(last.c/prev.c-1)*100,T,vr,ma20:ma(20),ma50:ma(50),strongDay:strong(last.o,last.h,last.l,last.c),strongWeek:strong(W.o,W.h,W.l,W.c),wk:W,piv,pmHLC,above,below,strength,candles:c,sector:secOf(sym),quiet:quietRatio(c),rs:rsOf(c)};
+  o.sig=signalOf(o);return o;
+}
+function charges(buy,sell,qty){
+  const st=S.settings,bv=buy*qty,sv=sell*qty;
+  const brk=(st.brokerage||0)*2,stt=(bv+sv)*0.001,txn=(bv+sv)*0.0000297,sebi=(bv+sv)*0.000001,stamp=bv*0.00015;
+  const gst=0.18*(brk+txn+sebi);
+  return brk+stt+txn+sebi+stamp+gst+(st.dp||0);
+}
+
+/* ---------- डेटा लोड ---------- */
+function ingest(j){
+  const dates=j.dates||[],cand={},meta={};
+  for(const [sym,s] of Object.entries(j.stocks||{})){
+    const k=s.k||0,rows=[];
+    for(let i=0;i<s.c.length;i++){
+      const c=s.c[i],h=s.h[i],l=s.l[i],d=dates[k+i];
+      if(c==null||h==null||l==null||!d)continue;
+      rows.push([d,s.o[i]==null?c:s.o[i],h,l,c,s.v[i]||0]);
+    }
+    if(rows.length>=25){cand[sym]=rows;meta[sym]={n:s.n||'',i:s.i||''}}
+  }
+  R.candles=cand;R.meta=meta;R.idx=j.idx||{};R.dates=dates;R.updated=j.updated||null;R.status='ok';R.idxDates=dates.slice(-90);AC=null;
+}
+let LOADING=false;
+async function loadRemote(manual){
+  if(LOADING)return;LOADING=true;
+  const b=$('rf');if(b)b.classList.add('spin');
+  if(manual===false&&R.status!=='ok'){R.status='loading'}
+  try{
+    const r=await fetch('data/prices.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw new Error('http '+r.status);
+    ingest(await r.json());
+    try{const e=await fetch('data/events.json?t='+Date.now(),{cache:'no-store'});if(e.ok){R.events=await e.json();AC=null}}catch(_){}
+    if(manual===false)toast('डेटा अपडेट झाला · '+updTxt());
+  }catch(e){
+    R.status=Object.keys(R.candles).length?'stale':'fail';
+    if(manual===false)toast('डेटा आणता आला नाही');
+  }
+  LOADING=false;
+  if(b)b.classList.remove('spin');
+  const ae=document.activeElement;
+  if(manual===false||!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&TAB!=='dash'))render();
+}
+function parseCSV(txt){
+  const lines=txt.trim().split(/\r?\n/);if(lines.length<2)return[];
+  const sep=lines[0].includes(';')?';':(lines[0].includes('\t')?'\t':',');
+  const h=lines[0].split(sep).map(x=>x.trim().toLowerCase().replace(/"/g,''));
+  const ix=names=>h.findIndex(x=>names.includes(x));
+  const id=ix(['date','time','datetime','timestamp']),io=ix(['open','o']),ih=ix(['high','h']),il=ix(['low','l']),ic2=ix(['close','c','close price']),iv=ix(['volume','vol','v']);
+  if(id<0||ih<0||il<0||ic2<0)return[];
+  const num=x=>parseFloat(String(x).replace(/[",]/g,''));
+  const out=[];
+  for(let i=1;i<lines.length;i++){
+    const p=lines[i].split(sep);const d=pd(p[id]);if(!d)continue;
+    const hi=num(p[ih]),lo=num(p[il]),cl=num(p[ic2]);const op=io>=0?num(p[io]):cl;const v=iv>=0?num(p[iv]):0;
+    if([hi,lo,cl,op].some(isNaN))continue;
+    out.push([d,op,hi,lo,cl,isNaN(v)?0:v]);
+  }
+  return out;
+}
+function pd(s){
+  s=String(s).trim().replace(/"/g,'');
+  if(/^\d{9,13}$/.test(s)){const t=s.length>=12?+s:+s*1000;return new Date(t+19800000).toISOString().slice(0,10)}
+  let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+'-'+m[2]+'-'+m[3];
+  m=s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  const t=Date.parse(s);return isNaN(t)?null:new Date(t+19800000).toISOString().slice(0,10);
+}
+function addCandles(sym,rows){
+  const m={};(S.candles[sym]||[]).forEach(r=>m[r[0]]=r);rows.forEach(r=>m[r[0]]=r);
+  S.candles[sym]=Object.values(m).sort((a,b)=>a[0]<b[0]?-1:1).slice(-600);
+  if(!S.symbols.includes(sym))S.symbols.push(sym);
+  AC=null;
+}
+function loadFiles(inp){
+  const fs=[...inp.files];let n=0;
+  Promise.all(fs.map(f=>f.text().then(t=>{
+    const sym=f.name.replace(/\.(csv|txt)$/i,'').replace(/\.NS$/i,'').toUpperCase().trim();
+    const r=parseCSV(t);if(r.length){addCandles(sym,r);n++}
+  }))).then(()=>{save();toast(n+' फाईल्स लोड झाल्या');render()});
+}
+function loadPaste(){
+  const sym=$('ps_sym').value.toUpperCase().replace(/\.NS$/i,'').trim(),r=parseCSV($('ps_txt').value);
+  if(!sym||!r.length){toast('स्टॉकचं नाव आणि बरोबर CSV टाक');return}
+  addCandles(sym,r);save();toast(sym+': '+r.length+' दिवस लोड');render();
+}
+function rmSym(s){if(!confirm(s+' चा CSV डेटा काढून टाकायचा?'))return;S.symbols=S.symbols.filter(x=>x!==s);delete S.candles[s];AC=null;save();render()}
+function setS(k,v){S.settings[k]=+v;AC=null;save()}
+function exportJ(){
+  const b=new Blob([JSON.stringify(S)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='NiftySwingPro_data_'+today()+'.json';a.click();
+}
+function importJ(inp){
+  const f=inp.files[0];if(!f)return;
+  f.text().then(t=>{
+    try{const j=JSON.parse(t);if(!j.candles&&!j.trades)throw 0;if(!confirm('सध्याचा डेटा बदलून हा बॅकअप लोड करायचा?'))return;
+      localStorage.setItem(KEY,JSON.stringify(j));S=load();AC=null;save();render();toast('बॅकअप लोड झाला')}
+    catch(e){toast('ही फाईल बरोबर नाही')}
+  });
+}
+function clearAll(){if(confirm('तुझे ट्रेड्स आणि CSV डेटा पुसायचे? आधी JSON बॅकअप घे!')){S=load();S.candles={};S.trades=[];S.symbols=[];AC=null;save();render()}}
+
+/* ---------- चार्ट ---------- */
+function spark(v,w,h,area){
+  v=v.filter(x=>x!=null);if(v.length<2)return '';
+  const lo=Math.min(...v),hi=Math.max(...v),rg=(hi-lo)||1,up=v[v.length-1]>=v[0];
+  const col=up?'var(--up)':'var(--dn)';
+  const d=v.map((x,i)=>(i?'L':'M')+((i/(v.length-1))*w).toFixed(1)+' '+(h-2-((x-lo)/rg)*(h-4)).toFixed(1)).join('');
+  let s=`<svg viewBox="0 0 ${w} ${h}" width="${area?'100%':w}" height="${h}" preserveAspectRatio="none" style="display:block" aria-hidden="true">`;
+  if(area)s+=`<path d="${d}L${w} ${h}L0 ${h}Z" fill="${col}" opacity=".13"/>`;
+  return s+`<path d="${d}" fill="none" stroke="${col}" stroke-width="${area?2:1.6}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function chartSVG(cs,levels){
+  const W=360,H=260,pr=46,pt=8,pb=8,n=cs.length;
+  let lo=Math.min(...cs.map(x=>x.l)),hi=Math.max(...cs.map(x=>x.h));
+  const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
+  const y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb),bw=(W-pr)/n;
+  let s=`<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="कॅन्डल चार्ट आणि पिव्होट लेव्हल्स">`;
+  levels.forEach(([k,v])=>{
+    if(v<lo||v>hi)return;
+    const col=k[0]==='R'?'#f59e0b':k[0]==='S'?'#38bdf8':'#facc15';
+    s+=`<line x1="0" x2="${W-pr}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${col}" stroke-width="1" ${k==='P'?'':'stroke-dasharray="4 3"'}/><text x="${W-pr+3}" y="${(y(v)+3).toFixed(1)}" font-size="9" fill="${col}">${k} ${Math.round(v)}</text>`;
+  });
+  cs.forEach((x,i)=>{
+    const cx=i*bw+bw/2,up=x.c>=x.o,col=up?'#22c58b':'#f0586b';
+    const t=y(Math.max(x.o,x.c)),b=y(Math.min(x.o,x.c));
+    s+=`<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${y(x.h).toFixed(1)}" y2="${y(x.l).toFixed(1)}" stroke="${col}"/><rect x="${(cx-bw*.35).toFixed(1)}" y="${t.toFixed(1)}" width="${(bw*.7).toFixed(1)}" height="${Math.max(1,b-t).toFixed(1)}" fill="${col}"/>`;
+  });
+  return s+'</svg>';
+}
+
+/* ---------- UI स्थिती ---------- */
+const TABS=[['dash','dash','डॅशबोर्ड'],['scan','scan','स्कॅनर'],['tools','tools','टूल्स'],['port','port','पोर्टफोलिओ'],['data','gear','सेटिंग्ज']];
+let TAB='dash',OPEN=null,PS='open',TS='plan',FP=false,LIM=50;
+const F={tiers:[],sg:false,rs:false,all:false,near:false,vol:false,m20:false,m50:false,sd:false,sw:false,pv:false,sec:'',sort:'str',q:''};
+let PV={sym:'',h:'',l:'',c:''};
+let PL={sym:'',entry:'',sl:'',tgt:'',days:5,setup:'इतर',reason:''};
+let PLR=null;
+function resetF(){Object.assign(F,{tiers:[],sg:false,rs:false,all:false,near:false,vol:false,m20:false,m50:false,sd:false,sw:false,pv:false,sec:'',sort:'str',q:''});LIM=50;OPEN=null}
+function go(t){TAB=t;render();window.scrollTo(0,0)}
+function render(){
+  document.body.classList.toggle('light',S.theme==='light');
+  const o=mktOpen();
+  $('mk').innerHTML=`<i class="dot ${o?'on':''}"></i>${o?'मार्केट चालू':'मार्केट बंद'}`;
+  $('rf').innerHTML=ic('refresh');$('th').innerHTML=ic('moon');
+  $('nav').innerHTML=TABS.map(t=>`<button class="${TAB===t[0]?'on':''}" onclick="go('${t[0]}')">${ic(t[1])}${t[2]}</button>`).join('');
+  $('app').innerHTML=({dash:vDash,scan:vScan,tools:vTools,port:vPort,data:vData})[TAB]();
+  if(TAB==='scan')renderList();
+  if(TAB==='tools')toolsAfter();
+}
+function chp(chg){const u=chg>0.004,d=chg<-0.004;return `<span class="cp ${u?'up':d?'dn':'nt'}">${u?'▲':d?'▼':'●'} ${Math.abs(chg).toFixed(2)}%</span>`}
+
+/* ---------- डॅशबोर्ड ---------- */
+function idxInfo(k){
+  const x=R.idx&&R.idx[k];if(!x||!x.c)return null;
+  const v=x.c.filter(a=>a!=null);if(v.length<2)return null;
+  return{n:x.n,c:v[v.length-1],chg:(v[v.length-1]/v[v.length-2]-1)*100,pts:v};
+}
+function goTier(k){resetF();F.tiers=[k];go('scan')}
+function goSec(s){resetF();F.sec=s;go('scan')}
+function goStock(s){resetF();F.q=s;OPEN=s;go('scan')}
+function goAll(){resetF();F.sort='str';go('scan')}
+function miniRow(x){
+  const nm=(R.meta[x.sym]&&R.meta[x.sym].n)||x.sector;
+  return `<div class="li" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)"><div class="l"><div class="sym">${esc(x.sym)}</div><div class="nm">${esc(nm)}</div></div><div class="sp">${spark(x.candles.slice(-30).map(c=>c.c),64,26)}</div><div class="rr"><div class="num px">${f2(x.last.c)}</div>${chp(x.chg)}</div></div>`;
+}
+
+/* ---------- स्कॅनर ---------- */
+function ft(k){const i=F.tiers.indexOf(k);if(i>=0)F.tiers.splice(i,1);else F.tiers.push(k);LIM=50;render()}
+function fl(k){F[k]=!F[k];LIM=50;render()}
+function vScan(){
+  const a=A(),lastD=a.reduce((m,x)=>x.last.d>m?x.last.d:m,'');
+  const secs=[...new Set(a.map(x=>x.sector))].sort();
+  const chip=(on,fn,t)=>`<span class="chip ${on?'on':''}" onclick="${fn}">${t}</span>`;
+  const sel=(v,t)=>`<option value="${v}" ${F.sort===v?'selected':''}>${t}</option>`;
+  const nAct=['sg','rs','all','near','vol','m20','m50','sd','sw','pv'].filter(k=>F[k]).length+(F.sec?1:0);
+  let h=`<div class="top" style="margin-bottom:10px"><div><div style="font-size:20px;font-weight:700;letter-spacing:-.02em">स्कॅनर</div><div class="mut">${a.length} स्टॉक्स${lastD?' · भाव '+lastD:''}${R.updated?' · अपडेट '+esc(updTxt()):''}</div></div></div>`;
+  if(!a.length)h+=`<div class="p empty"><b>भाव डेटा नाही</b>डॅशबोर्डवर सूचना बघ किंवा सेटिंग्जमध्ये CSV टाक.</div>`;
+  h+=`<div class="chips sc">${Object.keys(TN).map(k=>chip(F.tiers.includes(k),`ft('${k}')`,TN[k]+' हाय')).join('')}${chip(F.near,"fl('near')",'हाय जवळ')}${chip(FP||nAct>0,"FP=!FP;render()",'फिल्टर'+(nAct?' ('+nAct+')':''))}</div>`;
+  if(FP){
+    h+=`<div class="p" style="margin-top:6px"><div class="chips">${chip(F.sg,"fl('sg')",'फक्त A/B सिग्नल')}${chip(F.rs,"fl('rs')",'Nifty पेक्षा वरचढ (RS)')}${chip(F.all,"fl('all')",'निवडलेले सगळे एकत्र')}${chip(F.vol,"fl('vol')",'व्हॉल्यूम '+S.settings.volX+'x+')}${chip(F.m20,"fl('m20')",'MA20 वर')}${chip(F.m50,"fl('m50')",'MA50 वर')}${chip(F.sd,"fl('sd')",'आजची स्ट्राँग ग्रीन')}${chip(F.sw,"fl('sw')",'वीकली स्ट्राँग ग्रीन')}${chip(F.pv,"fl('pv')",'क्लोज मंथली R1 वर')}</div>
+<div class="grid2"><select onchange="F.sec=this.value;LIM=50;render()"><option value="">सगळे सेक्टर</option>${secs.map(s=>`<option ${F.sec===s?'selected':''}>${esc(s)}</option>`).join('')}</select><select onchange="F.sort=this.value;renderList()">${sel('score','सिग्नल स्कोर')}${sel('str','स्ट्रेंथ')}${sel('vol','व्हॉल्यूम')}${sel('chg','आजचा %')}${sel('sym','नाव')}</select></div><span class="chip" onclick="resetF();render()">सगळे फिल्टर काढा</span></div>`;
+  }
+  h+=`<input style="margin:8px 0 6px" placeholder="स्टॉक शोध…" value="${esc(F.q)}" oninput="F.q=this.value;LIM=50;renderList()"><div class="mut" style="margin-bottom:10px">✓ क्लोज ब्रेकआउट · ~ फक्त विक (कमजोर) · ↗ हाय जवळ</div><div id="list"></div>`;
+  return h;
+}
+function filt(){
+  const st=S.settings,ts=F.tiers.length?F.tiers:Object.keys(TN),want=F.near?'near':'close';
+  const r=A().filter(x=>{
+    if(F.sec&&x.sector!==F.sec)return false;
+    if(F.q&&!(x.sym.toLowerCase().includes(F.q.toLowerCase())||((R.meta[x.sym]||{}).n||'').toLowerCase().includes(F.q.toLowerCase())))return false;
+    if(F.tiers.length||F.near){
+      const ok=t=>x.T[t]&&x.T[t].st===want;
+      if(!((F.all&&F.tiers.length)?ts.every(ok):ts.some(ok)))return false;
+    }
+    if(F.sg&&!(x.sig&&x.sig.grade!=='C'))return false;
+    if(F.rs&&!(x.rs!=null&&x.rs>=5))return false;
+    if(F.vol&&!(x.vr!=null&&x.vr>=st.volX))return false;
+    if(F.m20&&!(x.ma20!=null&&x.last.c>x.ma20))return false;
+    if(F.m50&&!(x.ma50!=null&&x.last.c>x.ma50))return false;
+    if(F.sd&&!x.strongDay)return false;
+    if(F.sw&&!x.strongWeek)return false;
+    if(F.pv&&!(x.piv&&x.last.c>x.piv.R1))return false;
+    return true;
+  });
+  const so={str:(a,b)=>b.strength-a.strength||(b.vr||0)-(a.vr||0),vol:(a,b)=>(b.vr||0)-(a.vr||0),chg:(a,b)=>b.chg-a.chg,score:(a,b)=>(b.sig?b.sig.score:-1)-(a.sig?a.sig.score:-1),sym:(a,b)=>a.sym<b.sym?-1:1};
+  return r.sort(so[F.sort]||so.str);
+}
+function renderList(){
+  const el=$('list');if(!el)return;
+  const r=filt();
+  const cnt={};r.filter(x=>x.strength>0).forEach(x=>cnt[x.sector]=(cnt[x.sector]||0)+1);
+  let h=`<div class="mut" style="margin:0 2px 8px"><b style="color:var(--tx)">${r.length}</b> स्टॉक्स`+(Object.keys(cnt).length?' · ब्रेकआउट: '+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,4).map(e=>esc(e[0])+' '+e[1]).join(', '):'')+'</div>';
+  h+=r.slice(0,LIM).map(rowHTML).join('');
+  if(r.length>LIM)h+=`<button class="btn sec2" onclick="LIM+=50;renderList()">आणखी दाखव (${r.length-LIM} बाकी)</button>`;
+  if(!r.length)h+='<div class="p empty">या फिल्टरला कोणताही स्टॉक जुळला नाही.</div>';
+  el.innerHTML=h;
+}
+function rowHTML(x){
+  const tc=k=>{const t=x.T[k];if(!t)return `<span class="tg" style="opacity:.4">${TN[k]}</span>`;return `<span class="tg ${t.st}">${TN[k]}${t.st==='close'?' ✓':t.st==='wick'?' ~':t.st==='near'?' ↗':''}</span>`};
+  const info=[];
+  if(x.vr!=null)info.push('व्हॉल्यूम '+x.vr.toFixed(1)+'x');
+  if(x.ma20!=null)info.push('MA20 '+(x.last.c>x.ma20?'✓':'✗'));
+  if(x.ma50!=null)info.push('MA50 '+(x.last.c>x.ma50?'✓':'✗'));
+  if(x.below)info.push('क्लोज '+x.below[0]+' वर');
+  if(x.rs!=null&&Math.abs(x.rs)>=3)info.push('Nifty पेक्षा '+(x.rs>0?'+':'')+x.rs.toFixed(0)+'%');
+  const nm=(R.meta[x.sym]&&R.meta[x.sym].n)||x.sector;
+  const cls=x.strength>=3?'s3':x.strength>=1?'s1':'';
+  let h=`<div class="rw ${cls}" data-s="${esc(x.sym)}" onclick="tog(this.dataset.s)"><div class="rt"><div class="rl"><div class="sym">${esc(x.sym)}${x.sig?`<span class="gr g${x.sig.grade}">${x.sig.grade}</span>`:''}${x.strength>=3?'<span class="bdg up">स्ट्राँग</span>':''}</div><div class="nm">${esc(nm)}</div></div><div class="sp">${spark(x.candles.slice(-30).map(c=>c.c),64,28)}</div><div class="rr"><div class="num px">${f2(x.last.c)}</div>${chp(x.chg)}</div></div><div>${['W','M','Q','H','Y'].map(tc).join('')}</div><div class="mut" style="margin-top:5px">${info.join(' · ')}${x.strongDay?' · 🟢 स्ट्राँग ग्रीन':''}${x.strongWeek?' · 🟢 वीकली स्ट्राँग':''}</div>`;
+  if(OPEN===x.sym)h+=detail(x);
+  return h+'</div>';
+}
+function detail(x){
+  const lab={close:'✓ क्लोज वर',wick:'~ फक्त विक',near:'↗ जवळ',no:'खाली'};
+  const rows=Object.keys(TN).map(k=>{const t=x.T[k];return `<tr><td>${TN[k]} हाय</td><td class="num">${t?f2(t.level):'डेटा कमी'}</td><td>${t?lab[t.st]:''}</td><td class="num">${t?(t.dist>=0?'+':'')+t.dist.toFixed(1)+'%':''}</td></tr>`}).join('');
+  let h=`<div onclick="event.stopPropagation()" style="margin-top:10px">`;
+  if(x.sig)h+=sigDetail(x);
+  if(x.piv)h+=chartSVG(x.candles.slice(-60),Object.entries(x.piv).sort((a,b)=>b[1]-a[1]));
+  h+=`<table style="margin-top:8px">${rows}</table>`;
+  if(x.piv)h+=`<div class="mut" style="margin-top:6px">मंथली पिव्होट: P ${f2(x.piv.P)} · R1 ${f2(x.piv.R1)} · R2 ${f2(x.piv.R2)} · S1 ${f2(x.piv.S1)}${x.below?`<br>क्लोज <b>${x.below[0]}</b> वर${x.above?`, पुढचं टार्गेट <b>${x.above[0]}</b> (${f2(x.above[1])})`:''}`:''}</div>`;
+  h+=`<div class="mut">आजची कॅन्डल: O ${f2(x.last.o)} H ${f2(x.last.h)} L ${f2(x.last.l)} C ${f2(x.last.c)}</div>`;
+  h+=`<button class="sm" data-s="${esc(x.sym)}" onclick="toPlan(this.dataset.s)">ट्रेड प्लॅन करा</button><button class="sm" data-s="${esc(x.sym)}" onclick="toPiv(this.dataset.s)">पिव्होट टूल</button><button class="sm" data-s="${esc(x.sym)}" onclick="toggleWatch(this.dataset.s)">${inWatch(x.sym)?'वॉचलिस्टमधून काढ':'वॉचलिस्टमध्ये ठेव'}</button></div>`;
+  return h;
+}
+function tog(s){OPEN=OPEN===s?null:s;renderList()}
+function toPlan(sym){
+  const x=A().find(a=>a.sym===sym);if(!x)return;
+  PL.sym=sym;PL.entry=r2(x.last.c);PL.sl=r2(x.sig?x.sig.sl:x.last.l);PL.tgt=x.sig?r2(x.sig.tgt):(x.above?r2(x.above[1]):'');
+  const k=['Y','H','Q','M','W'].find(k=>x.T[k]&&x.T[k].st==='close');
+  PL.setup=k?TSET[k]:'इतर';PL.reason='';TS='plan';go('tools');
+}
+function toPiv(sym){pvSel(sym,true);TS='piv';go('tools')}
+
+/* ---------- टूल्स: प्लॅनर + पिव्होट ---------- */
+function pvSel(sym,silent){
+  PV.sym=sym;const x=sym?A().find(a=>a.sym===sym):null;
+  if(x&&x.pmHLC){PV.h=r2(x.pmHLC.H);PV.l=r2(x.pmHLC.L);PV.c=r2(x.pmHLC.C)}
+  if(!silent)render();
+}
+function pvIn(k,v){PV[k]=v;pvOut()}
+function vPiv(){
+  const syms=A().map(x=>x.sym).sort();
+  return `<div class="p"><div class="lbl" style="margin-top:0">स्टॉक निवड (किंवा खाली स्वतः H/L/C टाक)</div><select onchange="pvSel(this.value)"><option value="">— मॅन्युअल —</option>${syms.map(s=>`<option ${PV.sym===s?'selected':''}>${esc(s)}</option>`).join('')}</select><div class="lbl">मागच्या महिन्याचा (मंथली)</div><div class="grid3"><label>High<input type="number" step="any" inputmode="decimal" value="${PV.h}" oninput="pvIn('h',this.value)"></label><label>Low<input type="number" step="any" inputmode="decimal" value="${PV.l}" oninput="pvIn('l',this.value)"></label><label>Close<input type="number" step="any" inputmode="decimal" value="${PV.c}" oninput="pvIn('c',this.value)"></label></div><div class="mut">Traditional पिव्होट (TradingView सारखे): P, R1–R5, S1–S4</div></div><div id="pvout"></div>`;
+}
+function pvOut(){
+  const el=$('pvout');if(!el)return;
+  const H=+PV.h,L=+PV.l,C=+PV.c;
+  if(!(H>0&&L>0&&C>0&&H>=L)){el.innerHTML='<div class="p mut">H, L, C टाक.</div>';return}
+  const p=pivots(H,L,C),lv=Object.entries(p).sort((a,b)=>b[1]-a[1]);
+  const x=PV.sym?A().find(a=>a.sym===PV.sym):null,cur=x?x.last.c:null;
+  let h='';
+  if(x)h+=`<div class="p">${chartSVG(x.candles.slice(-80),lv)}<div class="mut" style="margin-top:6px">पिवळी = P · केशरी = R · निळी = S · शेवटचा भाव ${f2(cur)}</div></div>`;
+  h+=`<div class="p"><table><tr><th>लेव्हल</th><th>किंमत</th>${cur!=null?'<th>भावापासून</th>':''}</tr>`;
+  lv.forEach((e,i)=>{
+    const hl=cur!=null&&e[1]<=cur&&(i===0||lv[i-1][1]>cur);
+    h+=`<tr class="${hl?'hl':''}"><td>${e[0]}${hl?' ◀ भाव इथे':''}</td><td class="num">${f2(e[1])}</td>${cur!=null?`<td class="num ${e[1]>cur?'g':'r'}">${((e[1]/cur-1)*100).toFixed(1)}%</td>`:''}</tr>`;
+  });
+  h+='</table>';
+  if(x&&x.below)h+=`<div style="margin-top:8px">क्लोज <b>${x.below[0]}</b> च्या वर${x.above?`, पुढचं टार्गेट <b>${x.above[0]}</b> (${f2(x.above[1])})`:''}.</div>`;
+  el.innerHTML=h+'</div>';
+}
+function pl(k,v){PL[k]=v;calcPlan()}
+function ps(k,v){setS(k,v);calcPlan()}
+function vPlan(){
+  const st=S.settings;
+  return `<div class="p"><div class="lbl" style="margin-top:0">स्टॉक</div><input list="dl" value="${esc(PL.sym)}" oninput="pl('sym',this.value.toUpperCase())"><datalist id="dl">${UNI().map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+<div class="grid3"><label>एंट्री<input type="number" step="any" inputmode="decimal" value="${PL.entry}" oninput="pl('entry',this.value)"></label><label>स्टॉपलॉस<input type="number" step="any" inputmode="decimal" value="${PL.sl}" oninput="pl('sl',this.value)"></label><label>टार्गेट<input type="number" step="any" inputmode="decimal" value="${PL.tgt}" oninput="pl('tgt',this.value)"></label></div>
+<div class="grid3"><label>भांडवल ₹<input type="number" inputmode="decimal" value="${st.capital}" oninput="ps('capital',this.value)"></label><label>रिस्क %<input type="number" step="any" inputmode="decimal" value="${st.riskPct}" oninput="ps('riskPct',this.value)"></label><label>होल्ड दिवस<select onchange="pl('days',+this.value)"><option value="5" ${PL.days==5?'selected':''}>5</option><option value="10" ${PL.days==10?'selected':''}>10</option></select></label></div>
+<div class="grid2"><label>सेटअप<select onchange="pl('setup',this.value)">${SETUPS.map(s=>`<option ${PL.setup===s?'selected':''}>${s}</option>`).join('')}</select></label><label>एंट्रीचं कारण<input value="${esc(PL.reason)}" oninput="PL.reason=this.value"></label></div></div><div id="plout"></div>`;
+}
+function calcPlan(){
+  const el=$('plout');if(!el)return;
+  const e=+PL.entry,s=+PL.sl,t=+PL.tgt,st=S.settings;PLR=null;
+  if(!(e>0&&s>0)){el.innerHTML='<div class="p mut">एंट्री आणि स्टॉपलॉस टाक.</div>';return}
+  if(s>=e){el.innerHTML='<div class="p bad">स्टॉपलॉस एंट्रीपेक्षा कमी हवा (हे फक्त BUY साठी आहे).</div>';return}
+  const rps=e-s;let q=Math.floor(st.capital*st.riskPct/100/rps);const qc=Math.floor(st.capital/e),capped=q>qc;q=Math.min(q,qc);
+  if(q<1){el.innerHTML='<div class="p bad">भांडवल किंवा रिस्क कमी पडतंय, 1 शेअरही येत नाही.</div>';return}
+  const inv=q*e,maxL=q*rps,hasT=t>e,prof=hasT?q*(t-e):0,rr=hasT?(t-e)/rps:null;
+  const netT=hasT?prof-charges(e,t,q):null,netS=-maxL-charges(e,s,q),be=e+charges(e,e,q)/q,exit=addTD(today(),+PL.days);
+  PLR={sym:PL.sym,entry:e,sl:s,tgt:hasT?t:null,qty:q};
+  let h=`<div class="p"><table>
+<tr><td>शेअर्स (क्वांटिटी)</td><td class="num"><b>${q}</b>${capped?' <span class="mut">(भांडवलाने मर्यादित)</span>':''}</td></tr>
+<tr><td>गुंतवणूक</td><td class="num">${inr(inv)}</td></tr>
+<tr><td>रिस्क प्रति शेअर</td><td class="num">₹${f2(rps)} (${(rps/e*100).toFixed(1)}%)</td></tr>
+<tr><td>कमाल तोटा (SL हिट)</td><td class="r num">${inr(-maxL)} → चार्जेस धरून ${inr(netS)}</td></tr>
+${hasT?`<tr><td>टार्गेटवर नफा</td><td class="g num">${inr(prof)} → चार्जेस धरून ${inr(netT)}</td></tr><tr><td>रिस्क:रिवॉर्ड</td><td><b class="num ${rr>=2?'g':'y'}">1 : ${rr.toFixed(2)}</b></td></tr>`:'<tr><td>टार्गेट</td><td class="mut">टार्गेट टाक (एंट्रीपेक्षा जास्त)</td></tr>'}
+<tr><td>ब्रेकइव्हन भाव</td><td class="num">₹${f2(be)}</td></tr>
+<tr><td>${PL.days} दिवसांचा एक्झिट</td><td><b>${exit}</b></td></tr></table>`;
+  if(rr!=null&&rr<2)h+=`<div class="y" style="margin-top:6px">⚠️ रिस्क:रिवॉर्ड 2 पेक्षा कमी आहे. टार्गेट/SL पुन्हा बघ.</div>`;
+  h+=`<div class="mut" style="margin-top:6px">चार्जेस अंदाजे आहेत (डिलिव्हरी, STT 0.1% दोन्ही बाजूला). ब्रोकरेज सेटिंग्जमध्ये बदलता येते.</div>${planGuard()}<button class="btn" onclick="addPlanTrade()">पोर्टफोलिओमध्ये टाक</button></div>`;
+  el.innerHTML=h;
+}
+function addPlanTrade(){
+  if(!PLR)return;
+  if(!PL.sym){toast('स्टॉकचं नाव टाक');return}
+  if(!planOK())return;
+  S.trades.push({id:Date.now(),sym:PL.sym,entry:PLR.entry,qty:PLR.qty,sl:PLR.sl,tgt:PLR.tgt,date:today(),plan:+PL.days,setup:PL.setup,reason:PL.reason,status:'open',sl0:PLR.sl});
+  PLC=[false,false,false,false];save();toast('ट्रेड पोर्टफोलिओमध्ये टाकला');PS='open';go('port');
+}
+
+/* ---------- पोर्टफोलिओ + जर्नल ---------- */
+function curP(t){
+  const c=getC(t.sym),lc=c&&c.length?c[c.length-1]:null;
+  if(t.cur&&t.curD&&(!lc||t.curD>=lc[0]))return t.cur;
+  return lc?lc[4]:(t.cur||t.entry);
+}
+const tr=id=>S.trades.find(t=>t.id==id);
+function jstats(cl){
+  const n=cl.length;if(!n)return null;
+  const w=cl.filter(t=>t.net>0),l=cl.filter(t=>t.net<=0),sum=a=>a.reduce((s,t)=>s+t.net,0);
+  const gp=sum(w),gl=Math.abs(sum(l)),by={};
+  cl.forEach(t=>{const k=t.setup||'इतर';by[k]=by[k]||{n:0,w:0,net:0};by[k].n++;if(t.net>0)by[k].w++;by[k].net+=t.net});
+  return{n,wins:w.length,wr:w.length/n*100,avgW:w.length?gp/w.length:0,avgL:l.length?-gl/l.length:0,pf:gl?gp/gl:(gp?Infinity:0),net:gp-gl,hold:cl.reduce((s,t)=>s+tdBetween(t.date,t.exitDate),0)/n,by};
+}
+function setPrice(id){const t=tr(id);if(!t)return;const v=parseFloat(prompt(t.sym+' चा आत्ताचा भाव?',curP(t)));if(v>0){t.cur=v;t.curD=today();save();render()}}
+function setSL(id){const t=tr(id);if(!t)return;const v=parseFloat(prompt(t.sym+' चा नवा स्टॉपलॉस?',t.sl));if(v>0){t.sl=v;save();render()}}
+function delTrade(id){if(confirm('हा ट्रेड डिलीट करायचा?')){S.trades=S.trades.filter(t=>t.id!=id);save();render()}}
+
+/* ---------- सेटिंग्ज ---------- */
+function vData(){
+  const st=S.settings,nR=Object.keys(R.candles).length;
+  const txt={ok:'चालू ✓',loading:'लोड होत आहे…',fail:'डेटा फाईल सापडली नाही',stale:'जुना डेटा (नेट/सर्व्हर अडचण)'}[R.status];
+  const fld=(k,l)=>`<label>${l}<input type="number" step="any" inputmode="decimal" value="${st[k]}" onchange="setS('${k}',this.value)"></label>`;
+  return `<div style="font-size:20px;font-weight:700;letter-spacing:-.02em;margin-bottom:10px">सेटिंग्ज</div>
+<div class="p"><b>लाईव्ह भाव डेटा</b><table style="margin-top:6px"><tr><td>स्थिती</td><td><b>${txt}</b></td></tr><tr><td>स्टॉक्स</td><td class="num">${nR}</td></tr><tr><td>शेवटचा अपडेट</td><td class="num">${R.updated?esc(R.updated.replace('T',' ').slice(0,16)):'-'}</td></tr></table><div class="mut" style="margin-top:6px">GitHub वर दर 15 मिनिटांनी मार्केट वेळेत आपोआप अपडेट होतो. ॲप दर 5 मिनिटांनी नवा डेटा तपासतो.</div><button class="btn" onclick="loadRemote(false)">आत्ता रिफ्रेश कर</button>${R.status==='fail'?'<div class="mut" style="margin-top:8px">फाईल सापडली नाही. ॲप GitHub Pages वरून उघडला आहे का आणि Actions चालला आहे का ते बघ (README_SETUP.txt).</div>':''}</div>
+<div class="p"><b>स्वतःचा स्टॉक (CSV)</b><div class="mut">यादीत नसलेला स्टॉक हवा असेल तर. फाईलचं नाव स्टॉकचं नाव ठेव (उदा. PARAS.csv). Date, Open, High, Low, Close, Volume असलेली Yahoo/TradingView CSV चालते.</div><input type="file" accept=".csv,.txt" multiple onchange="loadFiles(this)" style="margin-top:8px">
+<div class="lbl">किंवा पेस्ट कर</div><input id="ps_sym" placeholder="स्टॉकचं नाव (उदा. PARAS)"><textarea id="ps_txt" rows="3" placeholder="Date,Open,High,Low,Close,Volume ..." style="margin-top:6px"></textarea><button class="btn sec2" onclick="loadPaste()">पेस्ट केलेला डेटा लोड कर</button>${S.symbols.length?`<div class="lbl">तुझे CSV स्टॉक्स (काढायला दाब)</div><div class="chips">${S.symbols.map(s=>`<span class="chip on" data-s="${esc(s)}" onclick="rmSym(this.dataset.s)">${esc(s)} ✕</span>`).join('')}</div>`:''}<div class="mut" style="margin-top:8px">कायमचा स्वतःचा स्टॉक जोडायचा असेल तर GitHub मधल्या extra_symbols.txt मध्ये त्याचं नाव टाक.</div></div>
+<div class="p"><b>सेटिंग्ज</b><div class="grid2">${fld('capital','भांडवल ₹')}${fld('riskPct','रिस्क % प्रति ट्रेड')}${fld('bodyPct','स्ट्राँग कॅन्डल बॉडी %')}${fld('nearPct','"हाय जवळ" किती % आत')}${fld('volX','व्हॉल्यूम किती पट')}${fld('fresh','3M/6M/1Y: ताजा ब्रेकआउट (दिवस)')}${fld('brokerage','ब्रोकरेज ₹ प्रति ऑर्डर')}${fld('dp','DP चार्ज ₹ (विक्रीवर)')}${fld('mktFilter','मार्केट फिल्टर (1 चालू, 0 बंद)')}</div></div>
+<div class="p"><b>बॅकअप</b><div class="mut">तुझे ट्रेड्स आणि जर्नल फक्त या फोनच्या ब्राउझरमध्ये साठतात. वेळोवेळी JSON बॅकअप घे.</div><button class="btn" onclick="exportJ()">JSON बॅकअप डाउनलोड</button><label style="margin-top:10px">बॅकअप परत लोड कर<input type="file" accept=".json" onchange="importJ(this)"></label><button class="btn red" onclick="clearAll()">माझे ट्रेड्स आणि CSV पुसा</button></div>
+${vDataExtra()}<div class="mut" style="text-align:center;padding:6px">फक्त अभ्यास/नोंदीसाठी. हा गुंतवणूक सल्ला नाही. Yahoo चा डेटा थोडा उशिरा असू शकतो.</div>`;
+}
+
+
+</script>
+<script>
+/* ===== सिग्नल इंजिन: शांतता, RS, मार्केट ट्रॅफिक लाईट, ग्रेड, रिपोर्ट नोंद ===== */
+
+/* ब्रेकआउटच्या आधीचे 10 दिवस आणि त्याआधीचे 50 दिवस: रेंज किती आक्रसली (कमी = शांत) */
+function quietRatio(c){
+  const n=c.length;if(n<65)return null;
+  const rg=i=>(c[i].h-c[i].l)/c[i].c;
+  let a=0,b=0;
+  for(let i=n-11;i<=n-2;i++)a+=rg(i);
+  for(let i=n-61;i<=n-12;i++)b+=rg(i);
+  a/=10;b/=50;
+  return b>0?a/b:null;
+}
+/* तारखेला Nifty चा क्लोज (किंवा त्याआधीचा) */
+function niftyOn(d){
+  const ds=R.idxDates,cl=R.idx&&R.idx.NIFTY&&R.idx.NIFTY.c;
+  if(!ds||!cl)return null;
+  let v=null;
+  for(let i=0;i<ds.length&&i<cl.length;i++){if(ds[i]>d)break;if(cl[i]!=null)v=cl[i]}
+  return v;
+}
+/* 60 दिवसांत स्टॉक Nifty पेक्षा किती % जास्त/कमी (relative strength) */
+function rsOf(c){
+  const n=c.length;if(n<62)return null;
+  const a0=niftyOn(c[n-61].d),a1=niftyOn(c[n-1].d);
+  if(!a0||!a1)return null;
+  return (c[n-1].c/c[n-61].c-a1/a0)*100;
+}
+
+function signalOf(x){
+  const st=S.settings,T=x.T,last=x.last,PT={W:1,M:2,Q:2,H:2,Y:3};
+  let sc=0;const why=[],warn=[];let brk=null;
+  ['W','M','Q','H','Y'].forEach(k=>{const t=T[k];if(t&&t.st==='close'){sc+=PT[k];why.push(TN[k]+' हाय');if(!brk||t.level>brk.level)brk={k,level:t.level}}});
+  if(!brk)return null;
+  if(x.vr!=null&&x.vr>=st.volX){sc+=2;why.push('व्हॉल्यूम '+x.vr.toFixed(1)+'x')}else if(x.vr!=null&&x.vr<1)warn.push('व्हॉल्यूम कमी');
+  if(x.ma20!=null&&last.c>x.ma20)sc+=1;
+  if(x.ma50!=null&&last.c>x.ma50){sc+=1;why.push('MA50 वर')}else if(x.ma50!=null)warn.push('MA50 खाली');
+  if(x.strongDay){sc+=1;why.push('स्ट्राँग ग्रीन कॅन्डल')}
+  if(x.strongWeek){sc+=1;why.push('वीकली स्ट्राँग')}
+  if(x.piv&&last.c>x.piv.R1){sc+=1;why.push('मंथली R1 वर')}
+  if(x.quiet!=null&&x.quiet<0.75){sc+=2;why.push('शांतता नंतर स्फोट')}
+  if(x.rs!=null){if(x.rs>=5){sc+=1;why.push('Nifty पेक्षा +'+x.rs.toFixed(0)+'%')}else if(x.rs<=-5)warn.push('Nifty पेक्षा मागे')}
+  const ext=(last.c/brk.level-1)*100;
+  if(ext>6){sc-=2;warn.push('हायपासून '+ext.toFixed(0)+'% वर, उशीर झाला असेल')}
+  let sl=Math.min(last.l,brk.level)*0.995;
+  if((last.c-sl)/last.c>0.08)sl=last.c*0.92;
+  const risk=last.c-sl;
+  const lv=x.piv?Object.values(x.piv).filter(v=>v>last.c*1.01).sort((a,b)=>a-b):[];
+  if(lv.length&&lv[0]<last.c+risk)warn.push('जवळच रेझिस्टन्स ('+f2(lv[0])+')');
+  const tgt=lv.find(v=>(v-last.c)/risk>=2)||last.c+2*risk;
+  const rr=(tgt-last.c)/risk;
+  return{score:sc,grade:sc>=13?'A':sc>=9?'B':'C',entry:last.c,sl,tgt,rr,risk,qty:0,mult:0,why,warn,brk:brk.k};
+}
+
+/* ---------- मार्केट ट्रॅफिक लाईट ---------- */
+let MK=null;
+function marketState(a){
+  const ix=(R.idx&&R.idx.NIFTY&&R.idx.NIFTY.c?R.idx.NIFTY.c:[]).filter(v=>v!=null);
+  const vx=(R.idx&&R.idx.VIX&&R.idx.VIX.c?R.idx.VIX.c:[]).filter(v=>v!=null);
+  const items=[];let pts=0;
+  const add=(ok,t)=>{if(ok)pts++;items.push({ok,t})};
+  const ma=(v,k)=>v.slice(-k).reduce((s,q)=>s+q,0)/k;
+  if(ix.length>=20){const m=ma(ix,20),up=ix[ix.length-1]>m;add(up,'Nifty MA20 च्या '+(up?'वर':'खाली'))}
+  if(ix.length>=50){const m=ma(ix,50),up=ix[ix.length-1]>m;add(up,'Nifty MA50 च्या '+(up?'वर':'खाली'))}
+  const withMa=a.filter(x=>x.ma50!=null);
+  if(withMa.length){const p=Math.round(withMa.filter(x=>x.last.c>x.ma50).length/withMa.length*100);add(p>=50,'MA50 च्या वर '+p+'% स्टॉक्स')}
+  if(vx.length){const v=vx[vx.length-1],v5=vx.length>5?vx[vx.length-6]:v,calm=v<18,fall=v<=v5;add(calm||fall,'VIX '+v.toFixed(1)+(calm?' (शांत)':fall?' (उतरतोय)':' (वाढतोय)'))}
+  const tot=items.length;
+  if(!tot)return{light:'n',mult:1,items,pts:0,tot:0,txt:'डेटा कमी'};
+  const r=pts/tot,light=r>=0.75?'g':r>=0.5?'y':'r';
+  const txt={g:'हिरवा: पूर्ण साइज चालेल',y:'पिवळा: अर्धी क्वांटिटी घे, फक्त चांगले सिग्नल',r:'लाल: नवे ट्रेड टाळ'}[light];
+  return{light,mult:light==='g'?1:light==='y'?0.5:0,items,pts,tot,txt};
+}
+
+/* ग्रेड आणि मार्केटनुसार क्वांटिटी, रिझल्ट इशारा, रिपोर्टसाठी नोंद */
+function finishSignals(a){
+  MK=marketState(a);
+  const st=S.settings,mm=st.mktFilter?MK.mult:1;
+  a.forEach(x=>{
+    const g=x.sig;if(!g)return;
+    const gm=g.grade==='A'?1:g.grade==='B'?0.5:0;
+    g.mult=gm*mm;
+    let q=Math.floor(st.capital*st.riskPct/100*g.mult/g.risk);
+    g.qty=Math.max(0,Math.min(q,Math.floor(st.capital/g.entry)));
+    const ev=R.events&&R.events[x.sym];
+    if(ev){
+      const dd=Math.round((D(ev)-D(today()))/864e5);
+      if(dd>=0&&dd<=14){g.warn.push('रिझल्ट '+dd+' दिवसांत ('+ev+')');g.result=ev}
+    }
+  });
+  logSignals(a);
+}
+
+/* ---------- सिग्नलची नोंद आणि निकाल (रिपोर्ट कार्ड) ---------- */
+function logSignals(a){
+  if(!S.sigLog)S.sigLog=[];
+  const have=new Set(S.sigLog.map(e=>e.sym+e.d));let add=0;
+  a.forEach(x=>{
+    const g=x.sig;if(!g||g.grade==='C')return;
+    if(x.last.d===today()&&mktOpen())return;
+    const k=x.sym+x.last.d;if(have.has(k))return;
+    S.sigLog.push({d:x.last.d,sym:x.sym,g:g.grade,e:r2(g.entry),sl:r2(g.sl),t:r2(g.tgt)});add++;
+  });
+  if(add){if(S.sigLog.length>800)S.sigLog=S.sigLog.slice(-800);save()}
+}
+function evalSig(e){
+  const c=getC(e.sym);if(!c)return null;
+  const i=c.findIndex(r=>r[0]===e.d);if(i<0)return null;
+  for(let j=1;j<=10;j++){
+    const r=c[i+j];if(!r)return{res:'open',day:j-1};
+    if(r[3]<=e.sl)return{res:'S',day:j};
+    if(r[2]>=e.t)return{res:'T',day:j};
+  }
+  const r=c[i+10];return{res:'N',day:10,ret:(r[4]/e.e-1)*100};
+}
+
+/* ---------- सिग्नल कार्ड ---------- */
+function sigQtyTxt(g){
+  if(g.qty>0)return g.qty+' शेअर्स';
+  if(g.grade==='C')return 'C ग्रेड: ट्रेड नको';
+  if(MK&&MK.light==='r'&&S.settings.mktFilter)return 'मार्केट लाल: नवा ट्रेड नको';
+  return 'क्वांटिटी 0 (भांडवल/रिस्क कमी)';
+}
+function sigLv(g){return `<div class="lv"><div><span>एंट्री</span><b class="num">${f2(g.entry)}</b></div><div><span>SL</span><b class="num dn">${f2(g.sl)}</b></div><div><span>टार्गेट</span><b class="num up">${f2(g.tgt)}</b></div><div><span>R:R</span><b class="num">1:${g.rr.toFixed(1)}</b></div></div>`}
+function sigCard(x){
+  const g=x.sig,nm=(R.meta[x.sym]&&R.meta[x.sym].n)||x.sector;
+  return `<div class="sg" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)"><div class="top"><div><span class="sym">${esc(x.sym)}</span><span class="gr g${g.grade}">${g.grade}</span><div class="nm">${esc(nm)}</div></div><div class="rr"><div class="num px">${f2(x.last.c)}</div>${chp(x.chg)}</div></div>${sigLv(g)}<div class="mut">${esc(sigQtyTxt(g))} · ${esc(g.why.join(' · '))}${g.warn.length?'<br><span class="y">⚠ '+esc(g.warn.join(' · '))+'</span>':''}</div>${dnaLine(x)}</div>`;
+}
+function sigDetail(x){
+  const g=x.sig;
+  let h=sigLv(g)+`<div class="mut">${esc(sigQtyTxt(g))} · ग्रेड ${g.grade} (स्कोअर ${g.score})${x.rs!=null?' · Nifty पेक्षा '+(x.rs>=0?'+':'')+x.rs.toFixed(1)+'%':''}${x.quiet!=null?' · शांतता '+x.quiet.toFixed(2):''}</div>`;
+  if(g.warn.length)h+=`<div class="y">⚠ ${esc(g.warn.join(' · '))}</div>`;
+  h+=dnaBox(x);
+  h+=`<div><button class="sm" data-s="${esc(x.sym)}" onclick="shareSig(this.dataset.s)">WhatsApp शेअर</button></div>`;
+  return h;
+}
+
+/* ---------- शिस्त: सलग तोटे ---------- */
+function cooldown(){
+  const cl=S.trades.filter(t=>t.status==='closed'&&t.exitDate).sort((a,b)=>a.exitDate<b.exitDate?1:a.exitDate>b.exitDate?-1:b.id-a.id);
+  if(cl.length<2)return false;
+  return cl[0].net<0&&cl[1].net<0&&tdBetween(cl[0].exitDate,today())<=1;
+}
+
+</script>
+<script>
+/* ===== इतिहास इंजिन: पॅटर्न DNA, बॅकटेस्ट, रिपोर्ट कार्ड, टाइम मशीन गेम ===== */
+const TNAME={M:'1M',Q:'3M',H:'6M',Y:'1Y'};
+let H={status:'idle',st:{},n:0,ev:null,agg:null,prog:0,scan:null,fails:0};
+
+async function loadHist(){
+  if(H.status==='loading'||H.status==='ok')return;
+  H.status='loading';
+  try{
+    const r=await fetch('data/history.json?d='+today());
+    if(!r.ok)throw new Error('http '+r.status);
+    ingestHist(await r.json());
+  }catch(e){H.status='fail';H.fails++}
+}
+function ingestHist(j){
+  const dates=j.dates||[];H.st={};H.n=0;
+  for(const [sym,s] of Object.entries(j.stocks||{})){
+    const k=s.k||0,d=[],c=[],h=[],l=[],v=[];
+    for(let i=0;i<s.c.length;i++){
+      const cc=s.c[i],hh=s.h[i],ll=s.l[i],dd=dates[k+i];
+      if(cc==null||hh==null||ll==null||!dd)continue;
+      d.push(dd);c.push(cc);h.push(hh);l.push(ll);v.push(s.v?s.v[i]||0:0);
+    }
+    if(c.length>=160){H.st[sym]={d,c,h,l,v};H.n++}
+  }
+  H.status=H.n?'ok':'fail';
+}
+function ensureHist(){
+  if(H.status==='ok'){scanHist();return}
+  if(H.status==='loading'||H.fails>=2)return;
+  loadHist().then(()=>{if(H.status==='ok')scanHist();else histDone()});
+}
+function histDone(){
+  if(TAB==='dash')render();
+  else if(TAB==='scan')renderList();
+  else if(TAB==='tools'&&(TS==='rep'||TS==='game'))render();
+}
+
+/* एक ट्रेड: एंट्री = क्लोज, SL = कॅन्डल Low / ब्रेकआउट लेव्हल खाली (कमाल 8%), टार्गेट = 2R, 10 दिवस */
+function simTrade(c,h,l,i,lvl){
+  const entry=c[i];
+  let sl=Math.min(l[i],lvl==null?Infinity:lvl)*0.995;
+  if((entry-sl)/entry>0.08)sl=entry*0.92;
+  const risk=entry-sl,tgt=entry+2*risk;
+  let res='N',day=10,R_=null;
+  const last=Math.min(i+10,c.length-1);
+  for(let j=i+1;j<=last;j++){
+    if(l[j]<=sl){res='S';day=j-i;R_=-1;break}
+    if(h[j]>=tgt){res='T';day=j-i;R_=2;break}
+  }
+  if(res==='N')R_=(c[last]-entry)/risk;
+  return{res,day,R:R_,r5:(c[Math.min(i+5,c.length-1)]/entry-1)*100,r10:(c[last]/entry-1)*100,sl,tgt,entry,risk,end:last};
+}
+function scanStock(sym,s,out){
+  const n=s.c.length,c=s.c,h=s.h,l=s.l,v=s.v;
+  const WIN={Y:250,H:126,Q:63,M:21};
+  let lastEv=-99;
+  for(let i=130;i<n-10;i++){
+    if(i-lastEv<6)continue;
+    let tier=null,lvl=0;
+    for(const k of ['Y','H','Q','M']){
+      const N=WIN[k],end=i+1-5,start=Math.max(0,end-N);
+      if(end-start<N*0.8)continue;
+      let m=-Infinity;for(let j=start;j<end;j++)if(h[j]>m)m=h[j];
+      if(c[i]>m){tier=k;lvl=m;break}
+    }
+    if(!tier)continue;
+    let va=0;for(let j=i-20;j<i;j++)va+=v[j];va/=20;
+    const vh=va>0&&v[i]/va>=1.5?1:0;
+    let ma=0;for(let j=i-49;j<=i;j++)ma+=c[j];ma/=50;
+    const r=simTrade(c,h,l,i,lvl);
+    out.push({s:sym,i,d:s.d[i],t:tier,vh,ma:c[i]>ma?1:0,res:r.res,day:r.day,R:r.R,r5:r.r5,r10:r.r10});
+    lastEv=i;
+  }
+}
+function scanHist(){
+  if(H.status!=='ok')return Promise.resolve([]);
+  if(H.scan)return H.scan;
+  H.scan=new Promise(resolve=>{
+    const syms=Object.keys(H.st),ev=[];let i=0;
+    const step=()=>{
+      const t0=Date.now();
+      while(i<syms.length&&Date.now()-t0<25){scanStock(syms[i],H.st[syms[i]],ev);i++}
+      H.prog=Math.round(i/Math.max(1,syms.length)*100);
+      if(i<syms.length)setTimeout(step,0);
+      else{H.ev=ev;H.agg=buildAgg(ev);resolve(ev);histDone()}
+    };
+    step();
+  });
+  return H.scan;
+}
+function aggOf(l){
+  const n=l.length;if(!n)return null;
+  const sum=f=>l.reduce((s,e)=>s+f(e),0);
+  return{n,T:sum(e=>e.res==='T')/n*100,S:sum(e=>e.res==='S')/n*100,N:sum(e=>e.res==='N')/n*100,R:sum(e=>e.R)/n,r5:sum(e=>e.r5)/n,r10:sum(e=>e.r10)/n,w5:sum(e=>e.r5>0)/n*100,w10:sum(e=>e.r10>0)/n*100};
+}
+function buildAgg(ev){
+  const g={};const put=(k,e)=>(g[k]=g[k]||[]).push(e);
+  ev.forEach(e=>{put('all',e);put(e.t,e);put(e.t+'|'+e.vh,e);put(e.t+'|'+e.vh+'|'+e.ma,e)});
+  const out={};for(const k in g)out[k]=aggOf(g[k]);return out;
+}
+function bucketLbl(k){
+  const p=k.split('|');
+  let s=p[0]==='all'?'सगळे ब्रेकआउट':TNAME[p[0]]+' हाय ब्रेकआउट';
+  if(p.length>1)s+=p[1]==='1'?', व्हॉल्यूम 1.5x+':', सामान्य व्हॉल्यूम';
+  if(p.length>2)s+=p[2]==='1'?', MA50 वर':', MA50 खाली';
+  return s;
+}
+function dnaFor(x){
+  if(!H.agg||!x.sig)return null;
+  const t=({W:'M',M:'M',Q:'Q',H:'H',Y:'Y'})[x.sig.brk]||'M';
+  const vh=x.vr!=null&&x.vr>=1.5?1:0,ma=x.ma50!=null&&x.last.c>x.ma50?1:0;
+  for(const k of [t+'|'+vh+'|'+ma,t+'|'+vh,t,'all']){
+    const a=H.agg[k];if(a&&a.n>=20)return{a,k};
+  }
+  return H.agg.all?{a:H.agg.all,k:'all'}:null;
+}
+const sg1=v=>(v>=0?'+':'')+v.toFixed(1)+'%';
+function dnaLine(x){
+  if(!x.sig)return '';
+  if(H.status==='loading')return '<div class="dna">📊 इतिहास लोड होत आहे…</div>';
+  const d=dnaFor(x);if(!d)return '';
+  const a=d.a;
+  return `<div class="dna">📊 इतिहासात असे ${a.n} सेटअप: 10 दिवसांत सरासरी <b class="${a.r10>=0?'g':'r'}">${sg1(a.r10)}</b> · टार्गेट (2R) ${a.T.toFixed(0)}% · SL ${a.S.toFixed(0)}%</div>`;
+}
+function dnaBox(x){
+  if(!x.sig)return '';
+  const d=dnaFor(x);
+  if(!d)return `<div class="dna">${H.status==='fail'?'📊 इतिहास डेटा सापडला नाही':'📊 इतिहास लोड होत आहे… थोड्या वेळाने पुन्हा उघड.'}</div>`;
+  const a=d.a,mine=(H.ev||[]).filter(e=>e.s===x.sym),m=aggOf(mine);
+  const better=a.w10>a.w5+3?'10 दिवस होल्ड चांगला':a.w5>a.w10+3?'5 दिवस होल्ड चांगला':'दोन्ही जवळपास सारखे';
+  return `<div class="p" style="margin:8px 0 0;background:var(--s2)"><b>📊 पॅटर्न DNA</b><div class="mut">${esc(bucketLbl(d.k))} · मागच्या 2 वर्षांत Nifty 500 मध्ये ${a.n} वेळा</div>
+<div class="kpi"><div><span>टार्गेट (2R) आधी</span><b class="up">${a.T.toFixed(0)}%</b></div><div><span>SL आधी</span><b class="dn">${a.S.toFixed(0)}%</b></div><div><span>सरासरी R</span><b>${a.R>=0?'+':''}${a.R.toFixed(2)}</b></div></div>
+<table><tr><td>5 दिवसांनी सरासरी</td><td class="num">${sg1(a.r5)} · ${a.w5.toFixed(0)}% नफ्यात</td></tr><tr><td>10 दिवसांनी सरासरी</td><td class="num">${sg1(a.r10)} · ${a.w10.toFixed(0)}% नफ्यात</td></tr></table>
+<div style="margin-top:4px">निष्कर्ष: <b>${better}</b></div>${m&&m.n>=2?`<div class="mut" style="margin-top:4px">या स्टॉकवर आधी ${m.n} वेळा: टार्गेट ${m.T.toFixed(0)}% · SL ${m.S.toFixed(0)}% · 10 दिवसांत सरासरी ${sg1(m.r10)}</div>`:''}
+<div class="mut" style="margin-top:4px">हा इतिहास आहे, पुढच्या नफ्याची हमी नाही.</div></div>`;
+}
+
+/* ---------- रिपोर्ट कार्ड ---------- */
+function vRep(){
+  let h='';
+  const log=(S.sigLog||[]).map(e=>({e,r:evalSig(e)})).filter(o=>o.r);
+  const done=log.filter(o=>o.r.res!=='open');
+  h+=`<div class="p"><b>ॲपच्या सिग्नल्सचा खरा निकाल</b><div class="mut">ॲप रोज A/B सिग्नल्स नोंदवतं आणि 10 दिवसांनी तपासतं की टार्गेट (2R) आधी लागलं की SL.</div>`;
+  if(!log.length)h+=`<div class="empty" style="padding:14px">अजून नोंद नाही. मार्केट बंद झाल्यावर ॲप उघडलं की आजचे सिग्नल्स नोंदवले जातात.</div>`;
+  else{
+    const rows=['A','B'].map(g=>{
+      const l=log.filter(o=>o.e.g===g),d=l.filter(o=>o.r.res!=='open'),t=d.filter(o=>o.r.res==='T').length,s=d.filter(o=>o.r.res==='S').length;
+      return `<tr><td><span class="gr g${g}" style="margin:0">${g}</span></td><td class="num">${l.length}</td><td class="num">${d.length}</td><td class="num g">${d.length?Math.round(t/d.length*100):0}%</td><td class="num r">${d.length?Math.round(s/d.length*100):0}%</td></tr>`;
+    }).join('');
+    h+=`<table style="margin-top:8px"><tr><th>ग्रेड</th><th>सिग्नल</th><th>निकाल आला</th><th>टार्गेट</th><th>SL</th></tr>${rows}</table>`;
+    h+=log.slice(-8).reverse().map(o=>{
+      const r=o.r,ic=r.res==='T'?'🎯':r.res==='S'?'🛑':r.res==='N'?'⏱':'⏳';
+      const tx=r.res==='T'?'टार्गेट '+r.day+' दिवसांत':r.res==='S'?'SL '+r.day+' दिवसांत':r.res==='N'?'10 दिवसांत '+sg1(r.ret):'चालू (दिवस '+r.day+')';
+      return `<div class="top" style="padding:5px 0;border-top:1px solid var(--line)"><span>${ic} <b>${esc(o.e.sym)}</b> <span class="mut">${o.e.d} · ${o.e.g}</span></span><span class="mut">${tx}</span></div>`;
+    }).join('');
+    if(done.length<10)h+=`<div class="mut" style="margin-top:6px">अजून ${done.length} निकाल आले आहेत. 10+ झाल्यावर आकडे जास्त विश्वासार्ह होतील.</div>`;
+  }
+  h+='</div>';
+  h+=`<div class="p"><b>बॅकटेस्ट: मागची 2 वर्षं</b>`;
+  if(H.status==='loading')h+='<div class="mut">इतिहास डेटा लोड होत आहे…</div>';
+  else if(H.status==='fail')h+=`<div class="mut">इतिहास डेटा (history.json) सापडला नाही. GitHub वर ॲप चालू झाल्यावर हा भाग काम करेल.</div><button class="btn sec2" onclick="H.fails=0;H.status='idle';ensureHist();render()">पुन्हा प्रयत्न कर</button>`;
+  else if(!H.agg)h+=`<div class="mut">विश्लेषण चालू आहे… ${H.prog}%</div>`;
+  else{
+    h+=`<div class="mut">Nifty 500 मधले सगळे ताजे हाय ब्रेकआउट: एंट्री क्लोजवर, SL कॅन्डल Low खाली, टार्गेट 2R, 10 दिवस होल्ड.</div><table style="margin-top:6px"><tr><th>सेटअप</th><th>संख्या</th><th>टार्गेट</th><th>SL</th><th>5 दिवस</th><th>10 दिवस</th></tr>`;
+    ['M','Q','H','Y','all'].forEach(k=>{const a=H.agg[k];if(!a)return;h+=`<tr><td>${k==='all'?'सगळे':TNAME[k]+' हाय'}</td><td class="num">${a.n}</td><td class="num g">${a.T.toFixed(0)}%</td><td class="num r">${a.S.toFixed(0)}%</td><td class="num ${a.r5>=0?'g':'r'}">${sg1(a.r5)}</td><td class="num ${a.r10>=0?'g':'r'}">${sg1(a.r10)}</td></tr>`});
+    h+='</table>';
+    const a=H.agg.all;
+    if(a)h+=`<div style="margin-top:8px"><b>5 की 10 दिवस?</b> ${a.w10>a.w5+3?'10 दिवस होल्डमध्ये जास्त ट्रेड नफ्यात ('+a.w10.toFixed(0)+'% विरुद्ध '+a.w5.toFixed(0)+'%).':a.w5>a.w10+3?'5 दिवस होल्डमध्ये जास्त ट्रेड नफ्यात ('+a.w5.toFixed(0)+'% विरुद्ध '+a.w10.toFixed(0)+'%).':'दोन्हींचा नफ्याचा दर जवळपास सारखा आहे ('+a.w5.toFixed(0)+'% आणि '+a.w10.toFixed(0)+'%).'}</div>`;
+    const v1=H.agg['Q|1'],v0=H.agg['Q|0'];
+    if(v1&&v0)h+=`<div class="mut" style="margin-top:4px">व्हॉल्यूमचा फरक (3M हाय): व्हॉल्यूमसह 10 दिवसांत ${sg1(v1.r10)}, व्हॉल्यूम शिवाय ${sg1(v0.r10)}.</div>`;
+    h+=`<div class="mut" style="margin-top:6px">हा इतिहास आहे. चार्जेस आणि स्लिपेज धरलेले नाहीत.</div>`;
+  }
+  return h+'</div>';
+}
+
+/* ---------- टाइम मशीन गेम ---------- */
+let G=null;
+function gCandles(st,from,to){
+  const out=[];
+  for(let j=Math.max(1,from);j<=to&&j<st.c.length;j++)out.push({d:st.d[j],o:st.c[j-1],h:st.h[j],l:st.l[j],c:st.c[j]});
+  return out;
+}
+function gameNew(){
+  const syms=Object.keys(H.st);if(!syms.length)return;
+  let s,i;
+  if(H.ev&&H.ev.length&&Math.random()<0.6){const e=H.ev[Math.floor(Math.random()*H.ev.length)];s=e.s;i=e.i}
+  else{s=syms[Math.floor(Math.random()*syms.length)];const n=H.st[s].c.length;i=130+Math.floor(Math.random()*(n-141))}
+  const st=H.st[s];
+  let va=0;for(let j=i-20;j<i;j++)va+=st.v[j];va/=20;
+  let ma=0;for(let j=i-49;j<=i;j++)ma+=st.c[j];ma/=50;
+  let m=-Infinity;for(let j=i-67;j<i-4;j++)if(st.h[j]>m)m=st.h[j];
+  G={s,i,ph:'ask',vr:va>0?st.v[i]/va:null,above:st.c[i]>ma,d3:(st.c[i]/m-1)*100,ret20:(st.c[i]/st.c[i-20]-1)*100};
+}
+function gameChoice(buy){
+  if(!G||G.ph!=='ask')return;
+  const st=H.st[G.s],r=simTrade(st.c,st.h,st.l,G.i,null);
+  G.r=r;G.buy=buy;G.ph='rev';
+  const good=buy?r.R>0:r.R<=0;
+  S.game=S.game||{p:0,w:0,sum:0};S.game.p++;if(good)S.game.w++;if(buy)S.game.sum+=r.R;
+  G.good=good;save();render();
+}
+function gameNext(){G=null;gameNew();render()}
+function vGame(){
+  if(H.status==='loading')return '<div class="p empty"><b>इतिहास लोड होत आहे…</b></div>';
+  if(H.status!=='ok')return `<div class="p empty"><b>इतिहास डेटा नाही</b>GitHub वर ॲप चालू झाल्यावर हा गेम चालेल.<button class="btn sec2" onclick="H.fails=0;H.status='idle';ensureHist();render()">पुन्हा प्रयत्न कर</button></div>`;
+  if(!H.ev)return `<div class="p empty"><b>तयारी चालू आहे… ${H.prog}%</b></div>`;
+  if(!G)gameNew();
+  if(!G)return '<div class="p empty">डेटा कमी आहे.</div>';
+  const st=H.st[G.s],gm=S.game||{p:0,w:0,sum:0};
+  let h=`<div class="p"><b>टाइम मशीन</b><div class="mut">एखाद्या जुन्या दिवशी स्टॉकचं नाव लपवून चार्ज दाखवतो. तू ठरव: खरेदी की सोडून द्या? SL कॅन्डल Low खाली, टार्गेट 2R, 10 दिवस. तुझा स्कोअर: ${gm.w}/${gm.p} बरोबर${gm.p?' ('+Math.round(gm.w/gm.p*100)+'%)':''}</div></div>`;
+  if(G.ph==='ask'){
+    h+=`<div class="p">${chartSVG(gCandles(st,G.i-59,G.i),[])}<div class="chips" style="margin-top:8px"><span class="chip">व्हॉल्यूम ${G.vr!=null?G.vr.toFixed(1)+'x':'-'}</span><span class="chip">MA50 ${G.above?'वर':'खाली'}</span><span class="chip">3M हायपासून ${sg1(G.d3)}</span><span class="chip">20 दिवसांत ${sg1(G.ret20)}</span></div><div class="grid2"><button class="btn" onclick="gameChoice(true)">खरेदी करा</button><button class="btn sec2" onclick="gameChoice(false)">सोडून द्या</button></div></div>`;
+  }else{
+    const r=G.r,lv=[['SL',r.sl],['T',r.tgt],['E',r.entry]];
+    const txt=r.res==='T'?`टार्गेट ${r.day} दिवसांत लागलं (+2R)`:r.res==='S'?`SL ${r.day} दिवसांत लागला (-1R)`:`10 दिवसांत ना टार्गेट ना SL, क्लोज ${sg1(r.r10)} (${r.R>=0?'+':''}${r.R.toFixed(1)}R)`;
+    h+=`<div class="p"><div class="top"><b>${esc(G.s)}</b><span class="mut">${st.d[G.i]}</span></div>${chartSVG(gCandles(st,G.i-59,G.i+10),lv)}<div class="mut" style="margin-top:4px">निळी रेषा = SL, पिवळ्या = एंट्री/टार्गेट. शेवटचे 10 दिवस आत्ता उघड झाले.</div>
+<div style="margin-top:8px;font-size:15px"><b>${G.good?'✅ बरोबर निर्णय':'❌ चुकला'}</b></div><div>${G.buy?'तू खरेदी केलीस. ':'तू सोडून दिलं. '}निकाल: ${txt}</div><button class="btn" onclick="gameNext()">पुढचा</button></div>`;
+  }
+  return h;
+}
+
+</script>
+<script>
+/* ===== डॅशबोर्ड, वॉचलिस्ट, पोर्टफोलिओ (ट्रेलिंग SL, शिस्त, साप्ताहिक रिपोर्ट) ===== */
+
+/* ---------- सहाय्यक ---------- */
+function modal(html){
+  let m=$('md');
+  if(!m){m=document.createElement('div');m.id='md';m.className='md';m.onclick=e=>{if(e.target===m)modalClose()};document.body.appendChild(m)}
+  m.innerHTML=`<div class="sheet" role="dialog">${html}</div>`;m.style.display='flex';
+}
+function modalClose(){const m=$('md');if(m)m.style.display='none'}
+const inWatch=s=>(S.watch||[]).includes(s);
+function toggleWatch(s){
+  if(!S.watch)S.watch=[];
+  const i=S.watch.indexOf(s);if(i>=0)S.watch.splice(i,1);else S.watch.push(s);
+  save();toast(i>=0?s+' वॉचलिस्टमधून काढला':s+' वॉचलिस्टमध्ये ठेवला');
+  if(TAB==='scan')renderList();else render();
+}
+function goSig(){resetF();F.sg=true;F.sort='score';go('scan')}
+function copyWatch(){
+  const t=(S.watch||[]).join('\n');
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('यादी कॉपी झाली, GitHub मधल्या hunt.txt मध्ये पेस्ट कर'),()=>toast('कॉपी झालं नाही'));
+  else toast('या ब्राउझरमध्ये कॉपी चालत नाही');
+}
+
+/* ---------- ट्रॅफिक लाईट ---------- */
+function lightCard(){
+  if(!MK)return '';
+  const cls={g:'lg',y:'ly',r:'lr',n:'ln'}[MK.light];
+  return `<div class="sec"><h2>आज ट्रेड घ्यावा का?</h2><span class="mut">${MK.pts}/${MK.tot} अटी पूर्ण</span></div><div class="p light ${cls}"><div class="bulb"></div><div><b style="font-size:16px">${esc(MK.txt)}</b><ul>${MK.items.map(i=>`<li>${i.ok?'✓':'✗'} ${esc(i.t)}</li>`).join('')}</ul>${S.settings.mktFilter?'':'<div class="mut">मार्केट फिल्टर बंद आहे (सेटिंग्ज).</div>'}</div></div>`;
+}
+
+/* ---------- बबल मॅप ---------- */
+function bubbleMap(a){
+  const W=360,Ht=300,pl=30,pb=22,pt=10,pr=8;
+  const xs=v=>pl+(Math.max(-6,Math.min(6,v))+6)/12*(W-pl-pr);
+  const ys=v=>pt+(10-Math.max(-15,Math.min(10,v)))/25*(Ht-pt-pb);
+  const col=x=>x.sig?(x.sig.grade==='A'?'#22c58b':x.sig.grade==='B'?'#f5a524':'#8996b0'):'#4b5a78';
+  const rank=x=>x.sig?(x.sig.grade==='A'?3:x.sig.grade==='B'?2:1):0;
+  const pts=a.filter(x=>x.T.Q).sort((p,q)=>rank(p)-rank(q));
+  let s=`<svg viewBox="0 0 ${W} ${Ht}" class="bub" role="img" aria-label="सगळ्या स्टॉक्सचा बबल मॅप">`;
+  s+=`<line x1="${xs(0)}" x2="${xs(0)}" y1="${pt}" y2="${Ht-pb}" stroke="var(--line)"/><line x1="${pl}" x2="${W-pr}" y1="${ys(0)}" y2="${ys(0)}" stroke="var(--line)"/>`;
+  s+=`<text x="${W-pr-2}" y="${pt+10}" text-anchor="end">ब्रेकआउट झोन</text><text x="${pl+2}" y="${Ht-pb-4}">कमजोर</text>`;
+  s+=`<text x="${xs(0)}" y="${Ht-6}" text-anchor="middle">आजचा बदल % →</text><text x="${pl-4}" y="${ys(0)+3}" text-anchor="end">0</text><text x="${pl-4}" y="${ys(-10)+3}" text-anchor="end">-10</text>`;
+  pts.forEach(x=>{
+    const r=3+Math.min(6,(x.vr||1)*1.5);
+    s+=`<circle cx="${xs(x.chg).toFixed(1)}" cy="${ys(x.T.Q.dist).toFixed(1)}" r="${r.toFixed(1)}" fill="${col(x)}" fill-opacity=".7" stroke="${col(x)}" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)" style="cursor:pointer"><title>${esc(x.sym)} ${x.chg.toFixed(1)}%</title></circle>`;
+  });
+  return s+'</svg>';
+}
+
+/* ---------- सेक्टर नक्कल: लीडर ब्रेकआउट, मागे राहिलेले ---------- */
+function sympathy(a){
+  const g={};a.forEach(x=>(g[x.sector]=g[x.sector]||[]).push(x));
+  const out=[];
+  Object.entries(g).forEach(([sec,arr])=>{
+    if(arr.length<4)return;
+    const lead=arr.filter(x=>x.strength>=2||(x.sig&&x.sig.grade!=='C'));
+    if(!lead.length)return;
+    const lag=arr.filter(x=>x.strength===0&&x.ma50!=null&&x.last.c>x.ma50&&x.T.Q&&x.T.Q.dist>=-7).sort((p,q)=>q.T.Q.dist-p.T.Q.dist).slice(0,3);
+    if(lag.length)out.push({sec,lead,lag});
+  });
+  return out.sort((p,q)=>q.lead.length-p.lead.length).slice(0,3);
+}
+
+/* ---------- पिव्होटच्या जवळचे स्टॉक्स ---------- */
+function pivNear(a){
+  const out=[];
+  a.forEach(x=>{
+    if(!x.piv)return;
+    if(!(x.sig||x.strength>=1||Object.keys(TN).some(k=>x.T[k]&&x.T[k].st==='near')))return;
+    let best=null;
+    Object.entries(x.piv).forEach(([k,v])=>{const d=(v/x.last.c-1)*100;if(!best||Math.abs(d)<Math.abs(best.d))best={k,v,d}});
+    if(best&&Math.abs(best.d)<=1.2)out.push({x,b:best});
+  });
+  return out.sort((p,q)=>Math.abs(p.b.d)-Math.abs(q.b.d)).slice(0,6);
+}
+
+/* ---------- डॅशबोर्ड ---------- */
+function vDash(){
+  const a=A();
+  if(!a.length){
+    if(R.status==='loading')return `<div class="empty"><b>डेटा लोड होत आहे…</b>काही सेकंद थांब.</div>`;
+    return `<div class="p empty"><b>भाव डेटा अजून जोडलेला नाही</b>ॲप GitHub Pages वर चालू केलं की सगळ्या Nifty स्टॉक्सचे भाव आपोआप येतील (README_SETUP.txt बघ). तोपर्यंत सेटिंग्जमध्ये CSV टाकून वापरता येतं.<button class="btn" onclick="loadRemote(false)">पुन्हा प्रयत्न कर</button></div>`;
+  }
+  const n=a.length,nf=a.reduce((m,x)=>x.last.d>m?x.last.d:m,'');
+  const ix=idxInfo('NIFTY'),bn=idxInfo('BANKNIFTY'),vx=idxInfo('VIX');
+  let h='';
+  h+=`<div class="hero"><div class="mut">${ix?ix.n:'बाजार'} · भाव ${esc(nf)}${R.updated?' · अपडेट '+esc(updTxt()):''}</div>`;
+  if(ix){
+    h+=`<div class="big num">${f2(ix.c)}</div><div class="sub">${chp(ix.chg)}<span class="mut">मागच्या क्लोजपासून</span></div><div style="margin:10px 0 4px">${spark(ix.pts.slice(-60),300,64,true)}</div>`;
+    h+=`<div class="g3" style="margin-top:8px"><div class="mini"><span class="mut">${bn?bn.n:'Bank Nifty'}</span><b class="num">${bn?f2(bn.c):'-'}</b>${bn?chp(bn.chg):''}</div><div class="mini"><span class="mut">${vx?vx.n:'India VIX'}</span><b class="num">${vx?f2(vx.c):'-'}</b>${vx?`<span class="mut">${vx.chg>=0?'▲':'▼'} ${Math.abs(vx.chg).toFixed(2)}%</span>`:''}</div><div class="mini"><span class="mut">स्टॉक्स ट्रॅक</span><b class="num">${n}</b><span class="mut">Nifty यादी</span></div></div>`;
+  }else h+=`<div class="big num">${n} स्टॉक्स</div>`;
+  h+='</div>';
+  if(cooldown())h+=`<div class="warn">⚠ सलग 2 तोटे झाले आहेत. आज नवा ट्रेड घेऊ नकोस, आधी जर्नल बघ आणि शांत हो.</div>`;
+  if(+today().slice(8,10)<=3)h+=`<div class="warn" style="color:var(--acc2);border-color:var(--acc2);background:rgba(106,168,255,.1)">📅 नवा महिना सुरू झाला: मंथली पिव्होट लेव्हल्स आपोआप नव्या महिन्याचे झाले आहेत.</div>`;
+  h+=lightCard();
+  /* ब्रेकआउट रडार */
+  const cnt={};Object.keys(TN).forEach(k=>cnt[k]=a.filter(x=>x.T[k]&&x.T[k].st==='close').length);
+  const mxc=Math.max(1,...Object.values(cnt));
+  const brk=a.filter(x=>x.strength>=1),strong=a.filter(x=>x.strength>=3);
+  h+=`<div class="sec"><h2>ब्रेकआउट रडार</h2><span class="mut">${brk.length} स्टॉक्स हाय तोडत आहेत · ${strong.length} स्ट्राँग</span></div><div class="p"><div class="radar">`+Object.keys(TN).map(k=>`<div class="rcol" onclick="goTier('${k}')"><div class="rbar"><i style="height:${Math.max(4,cnt[k]/mxc*100)}%"></i></div><b class="num">${cnt[k]}</b><span>${TN[k]} हाय</span></div>`).join('')+`</div></div>`;
+  /* आजचे सिग्नल्स */
+  const top=a.filter(x=>x.sig).sort((p,q)=>q.sig.score-p.sig.score||(q.vr||0)-(p.vr||0)).slice(0,5);
+  h+=`<div class="sec"><h2>आजचे सिग्नल्स</h2><span><button class="sm" style="margin:0 6px 0 0" onclick="speakBrief()">🔊 ऐका</button><span class="y" style="cursor:pointer" onclick="goSig()">सगळे बघा</span></span></div><div class="p" style="padding:4px 14px">`+(top.length?top.map(sigCard).join(''):'<div class="empty">आज कोणताही स्टॉक हाय तोडत नाही.</div>')+'</div>';
+  /* बबल मॅप */
+  h+=`<div class="sec"><h2>मार्केट बबल मॅप</h2><span class="mut">बुडबुडा दाब</span></div><div class="p">${bubbleMap(a)}<div class="mut" style="margin-top:6px">उभा अक्ष: 3M हायपासूनचं अंतर · आकार: व्हॉल्यूम · हिरवा = A, केशरी = B, राखाडी = इतर</div></div>`;
+  /* सेक्टर नक्कल */
+  const sy=sympathy(a);
+  if(sy.length)h+=`<div class="sec"><h2>सेक्टर नक्कल: पुढचे उमेदवार</h2><span class="mut">लीडर पळाला, हे मागे</span></div>`+sy.map(s=>`<div class="p"><b>${esc(s.sec)}</b><div class="mut">लीडर: ${s.lead.slice(0,4).map(x=>esc(x.sym)).join(', ')}</div>${s.lag.map(x=>`<div class="li" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)" style="padding:8px 0"><div class="l sym" style="font-size:13px">${esc(x.sym)}</div><span class="mut">3M हायला ${Math.abs(x.T.Q.dist).toFixed(1)}% बाकी</span>${chp(x.chg)}</div>`).join('')}</div>`).join('');
+  /* पिव्होटच्या जवळ */
+  const pn=pivNear(a);
+  if(pn.length)h+=`<div class="sec"><h2>मंथली पिव्होटच्या जवळ</h2><span class="mut">लेव्हलच्या 1.2% आत</span></div><div class="p" style="padding:4px 14px">${pn.map(o=>`<div class="li" data-s="${esc(o.x.sym)}" onclick="goStock(this.dataset.s)"><div class="l"><div class="sym">${esc(o.x.sym)}</div><div class="nm">${o.b.k} ${f2(o.b.v)}</div></div><div class="rr"><div class="num px">${f2(o.x.last.c)}</div><span class="mut">${o.b.d>=0?'लेव्हल '+o.b.d.toFixed(1)+'% वर':'लेव्हलच्या '+Math.abs(o.b.d).toFixed(1)+'% वर क्लोज'}</span></div></div>`).join('')}</div>`;
+  /* माझी वॉचलिस्ट */
+  const wl=(S.watch||[]).map(s=>a.find(x=>x.sym===s)).filter(Boolean);
+  if(wl.length){
+    h+=`<div class="sec"><h2>माझी वॉचलिस्ट</h2><span class="y" style="cursor:pointer" onclick="copyWatch()">यादी कॉपी</span></div><div class="p" style="padding:4px 14px">${wl.map(x=>{
+      let nx=null;Object.keys(TN).forEach(k=>{const t=x.T[k];if(t&&t.st!=='close'&&t.level>x.last.c&&(!nx||t.level<nx.level))nx={k,level:t.level}});
+      const d=nx?(nx.level/x.last.c-1)*100:null;
+      const st=x.sig?`<span class="gr g${x.sig.grade}" style="margin:0 0 0 6px">${x.sig.grade}</span>`:'';
+      return `<div class="li" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)"><div class="l"><div class="sym">${esc(x.sym)}${st}</div><div class="nm">${nx?TN[nx.k]+' हायला '+d.toFixed(1)+'% बाकी'+(d<=0.5?' 👀 दारात':''):x.sig?'ब्रेकआउट झाला':'हाय दूर'}</div></div><div class="rr"><div class="num px">${f2(x.last.c)}</div>${chp(x.chg)}</div></div>`}).join('')}</div>`;
+  }
+  /* ब्रेडथ */
+  const adv=a.filter(x=>x.chg>0).length,dec=a.filter(x=>x.chg<0).length,flat=n-adv-dec;
+  const pct=(f,d)=>{const z=a.filter(d);return z.length?Math.round(z.filter(f).length/z.length*100):0};
+  const p20=pct(x=>x.last.c>x.ma20,x=>x.ma20!=null),p50=pct(x=>x.last.c>x.ma50,x=>x.ma50!=null),pY=pct(x=>x.T.Y.st!=='no',x=>x.T.Y);
+  h+=`<div class="sec"><h2>मार्केट ब्रेडथ</h2><span class="mut">${n} स्टॉक्स</span></div><div class="p"><div class="top"><span><b class="up num">${adv}</b> वाढले</span><span><b class="dn num">${dec}</b> घटले${flat?` · <span class="mut">${flat} स्थिर</span>`:''}</span></div><div class="sbar" style="margin-top:8px"><i style="flex:${adv||0.01};background:var(--up)"></i><i style="flex:${flat||0.01};background:var(--dim)"></i><i style="flex:${dec||0.01};background:var(--dn)"></i></div>`;
+  [['MA20 च्या वर',p20],['MA50 च्या वर',p50],['52 आठवड्यांच्या हायजवळ किंवा वर',pY]].forEach(m=>{h+=`<div class="meter"><span>${m[0]}</span><b class="num">${m[1]}%</b><div class="tr"><i style="width:${m[1]}%"></i></div></div>`});
+  h+='</div>';
+  /* सेक्टर हीट */
+  const sg={};a.forEach(x=>{(sg[x.sector]=sg[x.sector]||{s:0,n:0,b:0});sg[x.sector].s+=x.chg;sg[x.sector].n++;if(x.strength>=1)sg[x.sector].b++});
+  const secs=Object.entries(sg).map(([k,v])=>({k,avg:v.s/v.n,n:v.n,b:v.b})).sort((p,q)=>q.avg-p.avg);
+  h+=`<div class="sec"><h2>सेक्टर हीटमॅप</h2><span class="mut">सरासरी आजचा बदल</span></div><div class="heat">`+secs.map(t=>{
+    const al=Math.min(.5,Math.abs(t.avg)/3*.5)+.06,bg=t.avg>=0?`rgba(34,197,139,${al.toFixed(2)})`:`rgba(240,88,107,${al.toFixed(2)})`;
+    return `<div class="tile" style="background:${bg}" data-s="${esc(t.k)}" onclick="goSec(this.dataset.s)"><b>${esc(t.k)}</b><div class="v num">${t.avg>=0?'▲':'▼'} ${Math.abs(t.avg).toFixed(2)}%</div><span class="mut" style="color:inherit;opacity:.75">${t.n} स्टॉक्स · ${t.b} ब्रेकआउट</span></div>`;
+  }).join('')+'</div>';
+  /* गेनर्स/लूजर्स */
+  const gs=a.slice().sort((p,q)=>q.chg-p.chg).slice(0,5),ls=a.slice().sort((p,q)=>p.chg-q.chg).slice(0,5);
+  const sm=x=>`<div class="li" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)" style="padding:8px 0"><div class="l sym" style="font-size:13px">${esc(x.sym)}</div>${chp(x.chg)}</div>`;
+  h+=`<div class="sec"><h2>टॉप गेनर्स आणि लूजर्स</h2></div><div class="g2"><div class="p" style="padding:6px 12px">${gs.map(sm).join('')}</div><div class="p" style="padding:6px 12px">${ls.map(sm).join('')}</div></div>`;
+  /* हाय जवळ */
+  const nearBest=x=>Math.max(...Object.keys(TN).filter(k=>x.T[k]&&x.T[k].st==='near').map(k=>x.T[k].dist));
+  const nr=a.filter(x=>x.strength===0&&Object.keys(TN).some(k=>x.T[k]&&x.T[k].st==='near')).sort((p,q)=>nearBest(q)-nearBest(p)).slice(0,5);
+  if(nr.length)h+=`<div class="sec"><h2>हायच्या जवळ, उद्याचा वॉचलिस्ट</h2><span class="mut">ब्रेकआउट आधी</span></div><div class="p" style="padding:4px 14px">${nr.map(miniRow).join('')}</div>`;
+  /* पोर्टफोलिओ */
+  const open=S.trades.filter(t=>t.status==='open');
+  if(open.length){
+    let inv=0,val=0,due=0,tr_=0;
+    open.forEach(t=>{const c=curP(t);inv+=t.entry*t.qty;val+=c*t.qty;if(t.plan-tdBetween(t.date,today())<=0)due++;if(trailSug(t))tr_++});
+    const pnl=val-inv;
+    h+=`<div class="sec"><h2>माझा पोर्टफोलिओ</h2><span class="y" style="cursor:pointer" onclick="PS='open';go('port')">उघड</span></div><div class="p"><div class="top"><span>${open.length} ओपन ट्रेड्स</span><b class="num ${pnl>=0?'up':'dn'}">${inr(pnl)} (${(pnl/inv*100).toFixed(1)}%)</b></div>${due?`<div class="y" style="margin-top:6px;font-weight:600">⏰ ${due} ट्रेडची एक्झिटची वेळ झाली</div>`:''}${tr_?`<div class="up" style="margin-top:4px;font-weight:600">🔒 ${tr_} ट्रेडचा SL वर सरकवता येईल</div>`:''}</div>`;
+  }
+  return h;
+}
+
+/* ---------- पोर्टफोलिओ ---------- */
+function trailSug(t){
+  const c=getC(t.sym);if(!c||!c.length)return null;
+  const cur=curP(t),r0=t.entry-(t.sl0||t.sl);if(!(r0>0))return null;
+  const Rm=(cur-t.entry)/r0;
+  let sug=null,why='';
+  if(Rm>=2){sug=t.entry+r0;why='+2R झाला: नफा लॉक (+1R वर SL)'}
+  else if(Rm>=1){sug=t.entry*1.001;why='+1R झाला: SL एंट्रीवर (तोटा नाही)'}
+  if(Rm>=1&&c.length>=4){const low3=Math.min(...c.slice(-3).map(r=>r[3]))*0.998;if(low3>(sug||0)&&low3<cur){sug=low3;why='मागच्या 3 दिवसांच्या Low खाली SL'}}
+  if(sug&&sug>t.sl+0.01&&sug<cur)return{v:sug,why,R:Rm};
+  return null;
+}
+function applyTrail(id){const t=tr(id);if(!t)return;const s=trailSug(t);if(!s)return;t.sl=r2(s.v);save();toast('SL वर सरकवला: '+f2(t.sl));render()}
+function weekReport(cl){
+  const wk7=cl.filter(t=>t.exitDate&&(D(today())-D(t.exitDate))/864e5<=7);
+  if(!wk7.length)return `<div class="p"><b>आठवड्याचा रिपोर्ट</b><div class="mut">या आठवड्यात बंद झालेला ट्रेड नाही.</div></div>`;
+  const net=wk7.reduce((s,t)=>s+t.net,0),w=wk7.filter(t=>t.net>0),l=wk7.filter(t=>t.net<=0);
+  const aw=w.length?w.reduce((s,t)=>s+t.net,0)/w.length:0,al=l.length?l.reduce((s,t)=>s+t.net,0)/l.length:0;
+  const late=wk7.filter(t=>tdBetween(t.date,t.exitDate)>(t.plan||10)+1);
+  const over=wk7.filter(t=>t.net<0&&t.sl0&&Math.abs(t.net)>(t.entry-t.sl0)*t.qty*1.5);
+  let mistake='शिस्त चांगली दिसते. 👍';
+  if(over.length)mistake=`SL पाळला नाही: ${over.length} ट्रेडमध्ये तोटा ठरलेल्या रिस्कपेक्षा जास्त झाला (${over.map(t=>esc(t.sym)).join(', ')}).`;
+  else if(late.length)mistake=`एक्झिटला उशीर: ${late.length} ट्रेड ठरलेल्या दिवसांनंतरही धरून ठेवले (${late.map(t=>esc(t.sym)).join(', ')}).`;
+  else if(al&&aw&&Math.abs(al)>aw)mistake='सरासरी तोटा सरासरी नफ्यापेक्षा मोठा आहे. SL जवळ आणि टार्गेट लांब ठेव.';
+  const notes=wk7.filter(t=>t.mistake).map(t=>`${esc(t.sym)}: ${esc(t.mistake)}`);
+  return `<div class="p"><b>आठवड्याचा रिपोर्ट</b><div class="kpi"><div><span>ट्रेड</span><b>${wk7.length}</b></div><div><span>विन</span><b class="up">${w.length}</b></div><div><span>नेट</span><b class="${net>=0?'up':'dn'}">${inr(net)}</b></div></div><div>सगळ्यात मोठी चूक: <b>${mistake}</b></div>${notes.length?`<div class="mut" style="margin-top:6px">तुझ्या नोंदी: ${notes.join(' · ')}</div>`:''}</div>`;
+}
+function vPort(){
+  const open=S.trades.filter(t=>t.status==='open'),cl=S.trades.filter(t=>t.status==='closed');
+  let h=`<div class="seg"><span class="${PS==='open'?'on':''}" onclick="PS='open';render()">ओपन (${open.length})</span><span class="${PS==='jr'?'on':''}" onclick="PS='jr';render()">जर्नल (${cl.length})</span></div>`;
+  if(PS==='open'){
+    if(!open.length)return h+'<div class="p empty"><b>ओपन ट्रेड नाही</b>स्कॅनरमधून स्टॉक निवडून "ट्रेड प्लॅन करा" दाब.</div>';
+    let inv=0,val=0,risk=0;const sec={};
+    open.forEach(t=>{const c=curP(t);inv+=t.entry*t.qty;val+=c*t.qty;risk+=Math.max(0,t.entry-t.sl)*t.qty;const s=secOf(t.sym);sec[s]=(sec[s]||0)+1});
+    const pnl=val-inv,heat=risk/S.settings.capital*100,mxs=Math.max(...Object.values(sec));
+    h+=`<div class="p"><div class="mut">एकूण ओपन नफा/तोटा</div><div class="top"><b class="num ${pnl>=0?'up':'dn'}" style="font-size:26px;letter-spacing:-.03em">${inr(pnl)}</b>${chp(pnl/inv*100)}</div><div class="mut">गुंतवणूक ${inr(inv)} · सगळे SL हिट झाले तर कमाल तोटा ${inr(-risk)} (भांडवलाचा ${heat.toFixed(1)}%)</div>${open.length>=5?'<div class="warn">⚠ 5+ ओपन ट्रेड आहेत. नवे घेताना काळजी घे.</div>':''}${mxs>=3?'<div class="warn">⚠ एकाच सेक्टरचे 3+ ट्रेड आहेत.</div>':''}</div>`;
+    h+=open.map(t=>{
+      const c=curP(t),p=(c-t.entry)*t.qty,held=tdBetween(t.date,today()),left=t.plan-held;
+      let b='';
+      if(c<=t.sl)b+='<span class="bdg r">🛑 SL</span>';
+      if(t.tgt&&c>=t.tgt)b+='<span class="bdg g">🎯 टार्गेट</span>';
+      if(left<=0)b+='<span class="bdg y">⏰ एक्झिट वेळ</span>';
+      const ts=trailSug(t),ev=R.events&&R.events[t.sym];
+      const evd=ev?Math.round((D(ev)-D(today()))/864e5):null;
+      return `<div class="row"><div class="top"><span class="sym">${esc(t.sym)}${b}</span><b class="num ${p>=0?'up':'dn'}">${inr(p)} (${((c/t.entry-1)*100).toFixed(1)}%)</b></div>
+<div class="mut">एंट्री ${f2(t.entry)} × ${t.qty} · आत्ताचा भाव ${f2(c)}</div><div class="mut">SL ${f2(t.sl)} · टार्गेट ${t.tgt?f2(t.tgt):'-'} · ${esc(t.setup||'')}</div>
+<div style="margin-top:4px">दिवस ${held}/${t.plan} · ${left>0?'आणखी '+left+' दिवस (एक्झिट '+addTD(t.date,t.plan)+')':'<b class="y">एक्झिटची वेळ झाली</b>'}</div>
+${ts?`<div class="up" style="margin-top:4px">🔒 SL ${f2(ts.v)} वर सरकव: ${esc(ts.why)} <button class="sm" data-id="${t.id}" onclick="applyTrail(this.dataset.id)">लागू करा</button></div>`:''}
+${evd!=null&&evd>=0&&evd<=Math.max(14,t.plan*2)?`<div class="y" style="margin-top:4px">📅 रिझल्ट ${ev} (${evd} दिवसांत). होल्डमध्ये धोका!</div>`:''}
+<div><button class="sm" data-id="${t.id}" onclick="setPrice(this.dataset.id)">भाव बदला</button><button class="sm" data-id="${t.id}" onclick="setSL(this.dataset.id)">SL बदला</button><button class="sm" data-id="${t.id}" onclick="closeTrade(this.dataset.id)">बंद करा</button><button class="sm" data-id="${t.id}" onclick="delTrade(this.dataset.id)">डिलीट</button></div></div>`;
+    }).join('');
+    return h;
+  }
+  h+=weekReport(cl);
+  const js=jstats(cl);
+  if(!js)return h+'<div class="p empty"><b>अजून बंद ट्रेड नाही</b>ट्रेड बंद केल्यावर इथे जर्नल आणि आकडेवारी दिसेल.</div>';
+  h+=`<div class="p"><table><tr><td>एकूण ट्रेड्स</td><td class="num">${js.n}</td></tr><tr><td>विन रेट</td><td class="num"><b>${js.wr.toFixed(0)}%</b> (${js.wins}/${js.n})</td></tr><tr><td>सरासरी नफा / तोटा</td><td class="num"><span class="g">${inr(js.avgW)}</span> / <span class="r">${inr(js.avgL)}</span></td></tr><tr><td>Profit factor</td><td class="num">${js.pf===Infinity?'∞':js.pf.toFixed(2)}</td></tr><tr><td>सरासरी होल्ड</td><td class="num">${js.hold.toFixed(1)} दिवस</td></tr><tr><td>एकूण नेट (चार्जेस नंतर)</td><td class="num"><b class="${js.net>=0?'g':'r'}">${inr(js.net)}</b></td></tr></table>
+<div class="lbl">सेटअपनुसार</div><table>${Object.entries(js.by).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n} ट्रेड</td><td>${(v.w/v.n*100).toFixed(0)}% विन</td><td class="num ${v.net>=0?'g':'r'}">${inr(v.net)}</td></tr>`).join('')}</table></div>`;
+  h+=cl.slice().reverse().map(t=>`<div class="row"><div class="top"><span class="sym">${esc(t.sym)}</span><b class="num ${t.net>=0?'up':'dn'}">${inr(t.net)} (${t.pct.toFixed(1)}%)</b></div><div class="mut">${t.date} → ${t.exitDate} · ${f2(t.entry)} → ${f2(t.exit)} × ${t.qty} · ${esc(t.setup||'')}</div>${t.reason?`<div class="mut">कारण: ${esc(t.reason)}</div>`:''}${t.mistake?`<div>📝 ${esc(t.mistake)}</div>`:''}</div>`).join('');
+  return h;
+}
+function closeTrade(id){
+  const t=tr(id);if(!t)return;
+  modal(`<b style="font-size:16px">${esc(t.sym)} बंद करा</b><label style="margin-top:10px">एक्झिट भाव<input id="cx" type="number" step="any" inputmode="decimal" value="${r2(curP(t))}"></label><label style="margin-top:8px">चूक / शिकवण (बोलूनही सांगता येतं)<textarea id="cn" rows="3" placeholder="उदा. SL हलवला, घाई केली…"></textarea></label><div class="grid2"><button class="btn sec2" onclick="dictate('cn')">🎤 मराठीत बोल</button><button class="btn sec2" onclick="modalClose()">रद्द</button></div><button class="btn" data-id="${t.id}" onclick="doClose(this.dataset.id)">ट्रेड बंद करा</button>`);
+}
+function doClose(id){
+  const t=tr(id);if(!t)return;
+  const ex=parseFloat($('cx').value);if(!(ex>0)){toast('एक्झिट भाव बरोबर टाक');return}
+  const note=($('cn').value||'').trim();
+  t.status='closed';t.exit=ex;t.exitDate=today();t.mistake=note;
+  t.net=(ex-t.entry)*t.qty-charges(t.entry,ex,t.qty);t.pct=(ex/t.entry-1)*100;
+  save();modalClose();toast('ट्रेड बंद: '+inr(t.net));render();
+}
+
+</script>
+<script>
+/* ===== टूल्स: प्लॅनर चेकलिस्ट, सिम्युलेटर, सेटिंग्जमधले अतिरिक्त भाग ===== */
+const TSL=[['plan','प्लॅनर'],['piv','पिव्होट'],['rep','रिपोर्ट कार्ड'],['sim','सिम्युलेटर'],['game','टाइम मशीन'],['coach','कोच']];
+function vTools(){
+  return `<div class="chips sc" style="margin-bottom:12px">${TSL.map(t=>`<span class="chip ${TS===t[0]?'on':''}" onclick="TS='${t[0]}';render()">${t[1]}</span>`).join('')}</div>`+({plan:vPlan,piv:vPiv,rep:vRep,sim:vSim,game:vGame,coach:vCoach})[TS]();
+}
+function toolsAfter(){
+  if(TS==='plan')calcPlan();
+  else if(TS==='piv')pvOut();
+  else if(TS==='rep'||TS==='game')ensureHist();
+  else if(TS==='sim')simShow();
+  else if(TS==='coach')coachScroll();
+}
+
+/* ---------- ट्रेडआधी शिस्त ---------- */
+let PLC=[false,false,false,false];
+const CHK=['SL ठरवला आहे आणि तो पाळणार','रिस्क % ठरलेल्या मर्यादेत आहे','मार्केट लाईट लाल नाही','रिझल्ट / बातमी तपासली'];
+function planGuard(){
+  const w=[];
+  if(cooldown())w.push('सलग 2 तोटे झाले आहेत. आज नवा ट्रेड घेऊ नकोस, आधी जर्नल बघ.');
+  const sec=PL.sym?secOf(PL.sym):'';
+  const open=S.trades.filter(t=>t.status==='open');
+  const same=open.filter(t=>secOf(t.sym)===sec).length;
+  if(sec&&same>=2)w.push(`या सेक्टरचे (${sec}) ${same} ट्रेड आधीच ओपन आहेत. एकाच सेक्टरवर जास्त भार नको.`);
+  if(open.length>=5)w.push('आधीच '+open.length+' ट्रेड ओपन आहेत.');
+  if(MK&&MK.light==='r'&&S.settings.mktFilter)w.push('मार्केट लाईट लाल आहे: नवे ट्रेड टाळणं चांगलं.');
+  const ev=R.events&&R.events[PL.sym];
+  if(ev){const dd=Math.round((D(ev)-D(today()))/864e5);if(dd>=0&&dd<=Math.max(14,(+PL.days)*2))w.push('रिझल्ट '+ev+' ('+dd+' दिवसांत). होल्डमध्ये धोका!')}
+  const x=PL.sym?A().find(a=>a.sym===PL.sym):null;
+  if(x&&x.sig&&x.sig.grade==='C')w.push('या सिग्नलचा ग्रेड C आहे.');
+  return w.map(t=>`<div class="warn">⚠ ${esc(t)}</div>`).join('')+'<div class="lbl">ट्रेडआधी चेकलिस्ट</div>'+CHK.map((t,i)=>`<label class="ck"><input type="checkbox" ${PLC[i]?'checked':''} onchange="PLC[${i}]=this.checked"> ${t}</label>`).join('');
+}
+function planOK(){
+  if(PLC.every(Boolean))return true;
+  return confirm('चेकलिस्ट अपूर्ण आहे. तरीही ट्रेड टाकायचा?');
+}
+
+/* ---------- "सलग तोटे आले तर?" सिम्युलेटर ---------- */
+let SM={wr:45,rr:2,risk:1,n:100,runs:2000},SMR=null;
+function smIn(k,v){SM[k]=+v}
+function smFromJournal(){
+  const cl=S.trades.filter(t=>t.status==='closed');
+  const js=jstats(cl);
+  if(!js||js.n<10){toast('जर्नलमध्ये 10+ बंद ट्रेड हवेत');return}
+  SM.wr=Math.round(js.wr);
+  if(js.avgL<0&&js.avgW>0)SM.rr=Math.round(js.avgW/Math.abs(js.avgL)*10)/10;
+  render();toast('जर्नलवरून भरलं');
+}
+function smFromHist(){
+  if(!H.agg||!H.agg.all){toast('इतिहास अजून तयार नाही');return}
+  const a=H.agg.all;SM.wr=Math.round(a.T);SM.rr=2;
+  render();toast('इतिहासावरून भरलं (टार्गेट 2R चा दर)');
+}
+function simRun(){
+  const p=SM.wr/100,rr=SM.rr,rk=SM.risk/100,N=Math.max(5,Math.round(SM.n)),M=Math.max(200,Math.round(SM.runs));
+  const fin=[],dds=[],streaks=[],paths=[];
+  for(let m=0;m<M;m++){
+    let eq=100,pk=100,dd=0,run=0,mx=0;const path=m<30?[100]:null;
+    for(let i=0;i<N;i++){
+      if(Math.random()<p){eq*=1+rk*rr;run=0}else{eq*=1-rk;run++;if(run>mx)mx=run}
+      if(eq>pk)pk=eq;
+      const d=(pk-eq)/pk;if(d>dd)dd=d;
+      if(path)path.push(eq);
+    }
+    fin.push(eq);dds.push(dd*100);streaks.push(mx);if(path)paths.push(path);
+  }
+  const pct=(a,q)=>{const b=a.slice().sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor(q*b.length))]};
+  SMR={fin:[pct(fin,.1),pct(fin,.5),pct(fin,.9)],dd:[pct(dds,.5),pct(dds,.9)],s5:streaks.filter(s=>s>=5).length/M*100,s7:streaks.filter(s=>s>=7).length/M*100,loss:fin.filter(v=>v<100).length/M*100,paths,N,M,exp:(p*rr-(1-p))};
+  simShow();
+}
+function simShow(){
+  const el=$('simout');if(!el)return;
+  if(!SMR){el.innerHTML='';return}
+  const r=SMR,all=r.paths.flat(),lo=Math.min(...all),hi=Math.max(...all),W=360,Ht=200;
+  const x=i=>(i/r.N)*(W-8)+4,y=v=>Ht-8-(v-lo)/((hi-lo)||1)*(Ht-16);
+  let s=`<svg viewBox="0 0 ${W} ${Ht}" class="chart" role="img" aria-label="30 नमुना प्रवास">`;
+  s+=`<line x1="0" x2="${W}" y1="${y(100).toFixed(1)}" y2="${y(100).toFixed(1)}" stroke="var(--line)" stroke-dasharray="4 3"/>`;
+  r.paths.forEach(p=>{s+=`<path d="${p.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('')}" fill="none" stroke="${p[p.length-1]>=100?'var(--up)':'var(--dn)'}" stroke-opacity=".35" stroke-width="1"/>`});
+  s+='</svg>';
+  el.innerHTML=`<div class="p">${s}<div class="mut" style="margin:4px 0 8px">पैसे 100 वरून सुरू. 30 नमुना प्रवास (हिरवे = नफ्यात, लाल = तोट्यात)</div>
+<div class="kpi"><div><span>खराब (10%)</span><b class="dn">${r.fin[0].toFixed(0)}</b></div><div><span>मध्यम</span><b>${r.fin[1].toFixed(0)}</b></div><div><span>चांगला (90%)</span><b class="up">${r.fin[2].toFixed(0)}</b></div></div>
+<table><tr><td>सामान्यतः सगळ्यात मोठी घसरण</td><td class="num">${r.dd[0].toFixed(0)}%</td></tr><tr><td>वाईट काळात (10% वेळा) घसरण</td><td class="num r">${r.dd[1].toFixed(0)}%</td></tr><tr><td>सलग 5+ तोट्यांची शक्यता</td><td class="num">${r.s5.toFixed(0)}%</td></tr><tr><td>सलग 7+ तोट्यांची शक्यता</td><td class="num">${r.s7.toFixed(0)}%</td></tr><tr><td>${r.N} ट्रेडनंतर तोट्यात राहण्याची शक्यता</td><td class="num">${r.loss.toFixed(0)}%</td></tr><tr><td>प्रति ट्रेड अपेक्षित R</td><td class="num ${r.exp>=0?'g':'r'}">${r.exp>=0?'+':''}${r.exp.toFixed(2)}R</td></tr></table>${r.exp<=0?'<div class="warn">⚠ या आकड्यांवर नियम तोट्याचे आहेत (अपेक्षित R शून्य किंवा कमी).</div>':''}<div class="mut" style="margin-top:6px">${r.M} वेळा खेळून काढलेलं. रिस्क % कमी केली की घसरणही कमी होते.</div></div>`;
+}
+function vSim(){
+  const f=(k,l,st)=>`<label>${l}<input type="number" step="${st||'any'}" inputmode="decimal" value="${SM[k]}" onchange="smIn('${k}',this.value)"></label>`;
+  return `<div class="p"><b>"सलग तोटे आले तर?" सिम्युलेटर</b><div class="mut">तुझा विन रेट आणि रिवॉर्ड टाक. ॲप 2000 वेळा तुझं ट्रेडिंग खेळून बघतं आणि सांगतं किती घसरण होऊ शकते.</div><div class="grid2">${f('wr','विन रेट %')}${f('rr','सरासरी रिवॉर्ड (R)',0.1)}${f('risk','रिस्क % प्रति ट्रेड',0.1)}${f('n','ट्रेड्सची संख्या')}</div><div class="grid2"><button class="btn sec2" onclick="smFromJournal()">जर्नलवरून भर</button><button class="btn sec2" onclick="smFromHist()">इतिहासावरून भर</button></div><button class="btn" onclick="simRun()">चालव</button></div><div id="simout"></div>`;
+}
+
+/* ---------- सेटिंग्जमधले अतिरिक्त भाग ---------- */
+function vDataExtra(){
+  return `<div class="p"><b>मराठी कोच (AI)</b><div class="mut">कोच वापरायला Claude API की लागते. ती फक्त या फोनमध्ये साठते आणि प्रत्येक प्रश्नाला थोडे पैसे लागतात. नसेल तर कोच सोडून बाकी सगळं चालतं.</div><label style="margin-top:8px">API की<input type="password" value="${esc(S.coachKey||'')}" placeholder="sk-ant-..." onchange="S.coachKey=this.value.trim();save();toast('की साठवली')"></label></div>
+<div class="p"><b>सिग्नल रिपोर्ट आणि वॉचलिस्ट</b><div class="mut">नोंदवलेले सिग्नल्स: ${(S.sigLog||[]).length} · वॉचलिस्ट: ${(S.watch||[]).length} स्टॉक्स · टाइम मशीन स्कोअर: ${(S.game||{w:0}).w}/${(S.game||{p:0}).p}</div></div>
+<div class="p"><b>टेलिग्राम अलर्ट (GitHub वर)</b><div class="mut">नवा A ग्रेड सिग्नल आला किंवा वॉचलिस्टमधला स्टॉक हायच्या दारात आला की फोनवर टेलिग्राम मेसेज येतो. सेटअप README_SETUP.txt मध्ये आहे. वॉचलिस्टमधली यादी डॅशबोर्डवरून "यादी कॉपी" करून GitHub मधल्या hunt.txt मध्ये टाक.</div></div>`;
+}
+
+</script>
+<script>
+/* ===== मराठी आवाज, आवाजात लिहिणं, WhatsApp शेअर कार्ड, AI कोच ===== */
+
+/* ---------- आवाज ---------- */
+function speakBrief(){
+  if(typeof window==='undefined'||!('speechSynthesis' in window)){toast('हा ब्राउझर आवाजाला सपोर्ट करत नाही');return}
+  const ss=window.speechSynthesis;
+  if(ss.speaking){ss.cancel();return}
+  const a=A(),sg=a.filter(x=>x.sig&&x.sig.grade!=='C').sort((p,q)=>q.sig.score-p.sig.score).slice(0,3);
+  const lt={g:'हिरवा',y:'पिवळा',r:'लाल',n:'अनिश्चित'}[MK?MK.light:'n'];
+  let t=`नमस्कार. आजचा मार्केट लाईट ${lt} आहे. `;
+  if(MK&&MK.light==='r')t+='नवे ट्रेड टाळा. ';
+  if(!sg.length)t+='आज चांगला सिग्नल नाही.';
+  else{
+    t+=`आज ${sg.length} चांगले सिग्नल आहेत. `;
+    sg.forEach((x,i)=>{const g=x.sig;t+=`${i+1}. ${x.sym}, ग्रेड ${g.grade}. एंट्री ${Math.round(g.entry)}, स्टॉपलॉस ${Math.round(g.sl)}, टार्गेट ${Math.round(g.tgt)}. `});
+  }
+  const open=S.trades.filter(q=>q.status==='open');
+  if(open.length)t+=`तुझे ${open.length} ट्रेड ओपन आहेत.`;
+  t+=' हा फक्त अभ्यासासाठी आहे, गुंतवणूक सल्ला नाही.';
+  const u=new SpeechSynthesisUtterance(t);
+  u.lang='mr-IN';
+  const vs=ss.getVoices?ss.getVoices():[];
+  const v=vs.find(q=>/^mr/i.test(q.lang))||vs.find(q=>/^hi/i.test(q.lang));
+  if(v){u.voice=v;u.lang=v.lang}
+  u.rate=0.95;
+  ss.cancel();ss.speak(u);toast('ऐका… (पुन्हा दाबलं तर थांबेल)');
+}
+function dictate(id){
+  const SR=typeof window!=='undefined'&&(window.SpeechRecognition||window.webkitSpeechRecognition);
+  if(!SR){toast('या ब्राउझरमध्ये आवाजातून लिहिणं चालत नाही');return}
+  const r=new SR();r.lang='mr-IN';r.interimResults=false;
+  r.onresult=e=>{const t=e.results[0][0].transcript,el=$(id);if(el)el.value=(el.value?el.value+' ':'')+t};
+  r.onerror=()=>toast('ऐकू आलं नाही, पुन्हा प्रयत्न कर');
+  r.start();toast('बोल…');
+}
+
+/* ---------- WhatsApp शेअर कार्ड ---------- */
+function wrapText(c,txt,x,y,maxW,lh){
+  const words=txt.split(' ');let line='';
+  words.forEach(w=>{const t=line?line+' '+w:w;if(c.measureText(t).width>maxW&&line){c.fillText(line,x,y);line=w;y+=lh}else line=t});
+  if(line){c.fillText(line,x,y);y+=lh}
+  return y;
+}
+async function shareSig(sym){
+  const x=A().find(a=>a.sym===sym);if(!x||!x.sig)return;
+  const g=x.sig,cv=document.createElement('canvas');cv.width=1080;cv.height=1350;
+  const c=cv.getContext('2d');if(!c){toast('इमेज बनवता आली नाही');return}
+  const light=S.theme==='light';
+  const bg=light?'#eef1f6':'#0b111d',card=light?'#ffffff':'#18233a',tx=light?'#101827':'#eaf0fa',mu=light?'#5a6780':'#8996b0';
+  c.fillStyle=bg;c.fillRect(0,0,1080,1350);
+  c.fillStyle='#f5a524';c.fillRect(0,0,1080,14);
+  const F_='system-ui,"Noto Sans Devanagari",sans-serif';
+  c.fillStyle=mu;c.font='600 34px '+F_;c.fillText('Nifty Swing · आजचा सिग्नल · '+x.last.d,60,90);
+  c.fillStyle=tx;c.font='800 120px '+F_;c.fillText(sym,60,230);
+  const gc=g.grade==='A'?'#22c58b':g.grade==='B'?'#f5a524':'#8996b0';
+  c.fillStyle=gc;c.beginPath();c.roundRect?c.roundRect(60+c.measureText(sym).width+30,140,110,110,24):c.rect(60+c.measureText(sym).width+30,140,110,110);c.fill();
+  c.fillStyle='#06150f';c.font='800 80px '+F_;c.textAlign='center';c.fillText(g.grade,60+c.measureText(sym).width+30+55,222);c.textAlign='left';
+  c.fillStyle=mu;c.font='500 36px '+F_;c.fillText(((R.meta[sym]&&R.meta[sym].n)||x.sector).slice(0,38),60,290);
+  /* स्पार्कलाइन */
+  const cl=x.candles.slice(-40).map(k=>k.c),lo=Math.min(...cl),hi=Math.max(...cl);
+  c.strokeStyle='#22c58b';c.lineWidth=6;c.beginPath();
+  cl.forEach((v,i)=>{const px=60+i/(cl.length-1)*960,py=470-(v-lo)/((hi-lo)||1)*120;i?c.lineTo(px,py):c.moveTo(px,py)});c.stroke();
+  const boxes=[['एंट्री',f2(g.entry),tx],['SL',f2(g.sl),'#f0586b'],['टार्गेट',f2(g.tgt),'#22c58b'],['R:R','1:'+g.rr.toFixed(1),tx]];
+  boxes.forEach((b,i)=>{
+    const bx=60+i*240;c.fillStyle=card;c.fillRect(bx,540,225,150);
+    c.fillStyle=mu;c.font='500 30px '+F_;c.fillText(b[0],bx+20,590);
+    c.fillStyle=b[2];c.font='700 40px '+F_;c.fillText(b[1],bx+20,654);
+  });
+  c.fillStyle=tx;c.font='600 38px '+F_;c.fillText(sigQtyTxt(g)+' · स्कोअर '+g.score,60,770);
+  c.fillStyle=mu;c.font='500 34px '+F_;
+  let y=wrapText(c,'कारण: '+g.why.join(' · '),60,840,960,48);
+  if(g.warn.length){c.fillStyle='#f5a524';y=wrapText(c,'⚠ '+g.warn.join(' · '),60,y+10,960,48)}
+  const d=typeof dnaFor==='function'?dnaFor(x):null;
+  if(d){c.fillStyle=mu;wrapText(c,`📊 इतिहासात ${d.a.n} सेटअप: 10 दिवसांत सरासरी ${sg1(d.a.r10)}, टार्गेट ${d.a.T.toFixed(0)}%, SL ${d.a.S.toFixed(0)}%`,60,y+20,960,46)}
+  c.fillStyle=mu;c.font='500 28px '+F_;c.fillText('फक्त अभ्यासासाठी, गुंतवणूक सल्ला नाही.',60,1290);
+  const text=`${sym} (ग्रेड ${g.grade}) एंट्री ${f2(g.entry)}, SL ${f2(g.sl)}, टार्गेट ${f2(g.tgt)}, R:R 1:${g.rr.toFixed(1)}. फक्त अभ्यासासाठी.`;
+  cv.toBlob(async blob=>{
+    if(!blob){toast('इमेज बनवता आली नाही');return}
+    const file=new File([blob],'signal_'+sym+'.png',{type:'image/png'});
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});return}
+    }catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='signal_'+sym+'.png';a.click();
+    toast('इमेज डाउनलोड झाली, WhatsApp मध्ये पाठव');
+  },'image/png');
+}
+
+/* ---------- AI कोच ---------- */
+let CH=[],COACHING=false;
+const COACH_Q=['आज कोणता सेक्टर मजबूत आहे?','आज सगळ्यात चांगला सिग्नल कोणता आणि का?','माझ्या ट्रेडिंगमध्ये कोणत्या चुका आहेत?','आज नवा ट्रेड घ्यावा का?'];
+function coachCtx(){
+  const a=A(),cl=S.trades.filter(t=>t.status==='closed'),js=jstats(cl);
+  const sec={};a.forEach(x=>{(sec[x.sector]=sec[x.sector]||{s:0,n:0,b:0});sec[x.sector].s+=x.chg;sec[x.sector].n++;if(x.strength>=1)sec[x.sector].b++});
+  return JSON.stringify({
+    तारीख:today(),
+    मार्केट_लाईट:MK?{रंग:MK.light,अटी:MK.items.map(i=>(i.ok?'✓ ':'✗ ')+i.t)}:null,
+    सिग्नल्स:a.filter(x=>x.sig).sort((p,q)=>q.sig.score-p.sig.score).slice(0,8).map(x=>({स्टॉक:x.sym,ग्रेड:x.sig.grade,स्कोअर:x.sig.score,एंट्री:r2(x.sig.entry),SL:r2(x.sig.sl),टार्गेट:r2(x.sig.tgt),RR:r2(x.sig.rr),कारणे:x.sig.why,इशारे:x.sig.warn})),
+    सेक्टर:Object.entries(sec).map(([k,v])=>({सेक्टर:k,सरासरी_बदल:r2(v.s/v.n),ब्रेकआउट:v.b})).sort((p,q)=>q.सरासरी_बदल-p.सरासरी_बदल).slice(0,8),
+    ओपन_ट्रेड:S.trades.filter(t=>t.status==='open').map(t=>({स्टॉक:t.sym,एंट्री:t.entry,SL:t.sl,टार्गेट:t.tgt,भाव:r2(curP(t))})),
+    जर्नल:js?{ट्रेड:js.n,विन_रेट:Math.round(js.wr),नेट:Math.round(js.net),चुका:cl.filter(t=>t.mistake).slice(-8).map(t=>t.sym+': '+t.mistake)}:null,
+    भांडवल:S.settings.capital,रिस्क_टक्का:S.settings.riskPct
+  });
+}
+function coachScroll(){window.scrollTo(0,document.body.scrollHeight)}
+function vCoach(){
+  let h=`<div class="p"><b>मराठी ट्रेडिंग कोच (AI)</b><div class="mut">तुझ्या ॲपमधला डेटा (सिग्नल्स, मार्केट लाईट, ट्रेड्स, जर्नल) वाचून मराठीत उत्तर देतो. फक्त शिकण्यासाठी, गुंतवणूक सल्ला नाही.</div></div>`;
+  if(!S.coachKey)return h+`<div class="p"><div>कोच वापरायला Claude API की लागते. ती सेटिंग्जमध्ये टाक. ती फक्त तुझ्या फोनमध्ये साठते आणि प्रत्येक प्रश्नाला थोडे पैसे लागतात.</div><button class="btn" onclick="go('data')">सेटिंग्जमध्ये जा</button></div>`;
+  h+=`<div class="chat">${CH.map(m=>`<div class="msg ${m.r==='user'?'u':'a'}">${esc(m.c).replace(/\n/g,'<br>')}</div>`).join('')}${COACHING?'<div class="msg a">विचार करतोय…</div>':''}</div>`;
+  if(!CH.length)h+=`<div class="chips">${COACH_Q.map((q,i)=>`<span class="chip" onclick="askCoach(COACH_Q[${i}])">${q}</span>`).join('')}</div>`;
+  h+=`<div class="grid2" style="grid-template-columns:1fr auto"><input id="cq" placeholder="मराठीत प्रश्न विचार…" onkeydown="if(event.key==='Enter')askCoach($('cq').value)"><button class="sm" style="margin:0" onclick="dictate('cq')">🎤</button></div><button class="btn" ${COACHING?'disabled':''} onclick="askCoach($('cq').value)">विचार</button>`;
+  return h;
+}
+async function askCoach(q){
+  q=(q||'').trim();if(!q||COACHING||!S.coachKey)return;
+  CH.push({r:'user',c:q});COACHING=true;render();
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.coachKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({
+      model:'claude-haiku-5-5',max_tokens:700,
+      system:'तू मराठीत बोलणारा स्विंग ट्रेडिंग शिकवणारा कोच आहेस. वापरकर्ता 5-10 दिवसांच्या होल्डचे Nifty स्टॉक्स ट्रेड करतो. फक्त खाली दिलेला ॲप डेटा वापर, आकडे स्वतः बनवू नकोस. नफ्याची हमी देऊ नकोस, रिस्क आणि SL ची आठवण करून दे. उत्तर सोपं, छोटं (जास्तीत जास्त 8-10 ओळी) आणि मराठीत दे. हा गुंतवणूक सल्ला नाही हे गरज असेल तेव्हा सांग.\nॲप डेटा: '+coachCtx(),
+      messages:CH.map(m=>({role:m.r,content:m.c}))
+    })});
+    const j=await res.json();
+    if(!res.ok)throw new Error((j&&j.error&&j.error.message)||('त्रुटी '+res.status));
+    CH.push({r:'assistant',c:(j.content&&j.content[0]&&j.content[0].text)||'उत्तर मिळालं नाही.'});
+  }catch(e){
+    CH.pop();
+    toast('कोच: '+(/401|authentication|invalid x-api-key/i.test(e.message)?'API की चुकीची आहे':e.message));
+  }
+  COACHING=false;if(TAB==='tools'&&TS==='coach'){render();coachScroll()}
+}
+
+</script>
+<script>
+/* ===== सुरुवात ===== */
+render();
+loadRemote(true).then(()=>setTimeout(ensureHist,2500));
+setInterval(()=>{if(!document.hidden)loadRemote(true)},300000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&R.updated&&Date.now()-Date.parse(R.updated)>300000)loadRemote(true)});
+if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+</script>
 </body>
 </html>
