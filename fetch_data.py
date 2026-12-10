@@ -18,8 +18,11 @@ import requests
 
 # nifty50 / nifty100 / nifty200 / nifty500 - यादी मोठी करायची असेल तर इथे बदल कर
 UNIVERSE = "nifty500"
-DAYS = 300
+DAYS = 300      # भाव डेटा (स्कॅनरसाठी)
+HDAYS = 520     # इतिहास डेटा (पॅटर्न DNA, गेम, बॅकटेस्टसाठी, सुमारे 2 वर्षं)
 OUT = os.path.join("site", "data", "prices.json")
+OUT_H = os.path.join("site", "data", "history.json")
+FNAME = {"o": "Open", "h": "High", "l": "Low", "c": "Close", "v": "Volume"}
 IST = timezone(timedelta(hours=5, minutes=30))
 
 INDEXES = {
@@ -84,7 +87,7 @@ def read_extras():
     return out
 
 
-def build_payload(big, universe, now):
+def build_payload(big, universe, now, days=DAYS, fields=("o", "h", "l", "c", "v"), with_idx=True):
     """big: MultiIndex (ticker, field) DataFrame -> compact JSON dict"""
     import pandas as pd
 
@@ -93,7 +96,7 @@ def build_payload(big, universe, now):
         {t: big[(t, "Close")] for t in tick_level if (t, "Close") in big.columns}
     )
     valid = closes.notna().any(axis=1)
-    dates = closes.index[valid][-DAYS:]
+    dates = closes.index[valid][-days:]
     date_str = [d.strftime("%Y-%m-%d") for d in dates]
 
     def arr(t, f, ints=False):
@@ -117,22 +120,15 @@ def build_payload(big, universe, now):
         first = next((i for i, v in enumerate(c) if v is not None), None)
         if first is None or sum(v is not None for v in c) < 30:
             continue
-        o, h, l, v = arr(t, "Open"), arr(t, "High"), arr(t, "Low"), arr(t, "Volume", ints=True)
-        if None in (o, h, l, v):
+        cols = {f: arr(t, FNAME[f], ints=(f == "v")) for f in fields}
+        if any(v is None for v in cols.values()):
             continue
-        stocks[sym] = {
-            "n": info.get("n", ""),
-            "i": info.get("i", ""),
-            "k": first,
-            "o": o[first:],
-            "h": h[first:],
-            "l": l[first:],
-            "c": c[first:],
-            "v": v[first:],
-        }
+        stocks[sym] = {"n": info.get("n", ""), "i": info.get("i", ""), "k": first}
+        for f in fields:
+            stocks[sym][f] = cols[f][first:]
 
     idx = {}
-    for key, (t, name) in INDEXES.items():
+    for key, (t, name) in (INDEXES.items() if with_idx else []):
         c = arr(t, "Close")
         if c and sum(x is not None for x in c) > 5:
             idx[key] = {"n": name, "c": c[-90:]}
@@ -181,7 +177,8 @@ def main():
         universe.setdefault(s, {"n": s, "i": ""})
     tickers = [s + ".NS" for s in universe] + [v[0] for v in INDEXES.values()]
     big = download(tickers)
-    payload = build_payload(big, universe, datetime.now(IST))
+    now = datetime.now(IST)
+    payload = build_payload(big, universe, now)
     n = len(payload["stocks"])
     print(f"एकूण {n} स्टॉक्सचा डेटा तयार")
     if n < 20:
@@ -190,6 +187,10 @@ def main():
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(payload, f, separators=(",", ":"), ensure_ascii=False)
     print("लिहिलं:", OUT, round(os.path.getsize(OUT) / 1024), "KB")
+    hist = build_payload(big, universe, now, HDAYS, ("h", "l", "c", "v"), False)
+    with open(OUT_H, "w", encoding="utf-8") as f:
+        json.dump(hist, f, separators=(",", ":"), ensure_ascii=False)
+    print("लिहिलं:", OUT_H, round(os.path.getsize(OUT_H) / 1024), "KB")
 
 
 if __name__ == "__main__":
