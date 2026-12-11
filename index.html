@@ -16,7 +16,9 @@ body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 Inter,"Noto San
 .num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
 header{position:sticky;top:0;z-index:5;background:var(--bg);background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:8px}
-.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16px;letter-spacing:-.02em;flex:1;min-width:0}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;letter-spacing:-.02em;flex:1;min-width:0;white-space:nowrap}
+header .ib{width:32px;height:32px;border-radius:9px}
+header .pill{padding:3px 8px;font-size:10.5px}
 .mark{width:28px;height:28px;border-radius:9px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;flex:none}
 .mark svg{width:18px;height:18px}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:11px;color:var(--mut);white-space:nowrap}
@@ -148,6 +150,7 @@ input[type=checkbox]{width:auto;margin:0 9px 0 0;accent-color:var(--acc)}
 <header>
   <div class="brand"><span class="mark"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M4 16l5-5 4 3 7-8"/><path d="M15 6h5v5"/></svg></span>Nifty Swing</div>
   <span class="pill" id="mk"></span>
+  <button class="ib" id="lg" aria-label="English" onclick="toggleLang()" style="font:700 11px/1 inherit;font-family:inherit">EN</button>
   <button class="ib" id="rf" aria-label="रिफ्रेश" onclick="loadRemote(false)"></button>
   <button class="ib" id="th" aria-label="थीम" onclick="S.theme=S.theme==='light'?'dark':'light';save();render()"></button>
 </header>
@@ -174,7 +177,7 @@ const ic=n=>`<svg class="i" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
 const secDef={'बँक/फायनान्स':['AXISBANK','BAJFINANCE','BAJAJFINSV','HDFCBANK','HDFCLIFE','ICICIBANK','INDUSINDBK','JIOFIN','KOTAKBANK','SBILIFE','SBIN','SHRIRAMFIN'],'IT':['HCLTECH','INFY','TCS','TECHM','WIPRO'],'ऑटो':['BAJAJ-AUTO','EICHERMOT','M&M','MARUTI'],'फार्मा/हेल्थ':['APOLLOHOSP','CIPLA','DRREDDY','SUNPHARMA'],'FMCG':['HINDUNILVR','ITC','NESTLEIND','TATACONSUM'],'मेटल/मायनिंग':['COALINDIA','HINDALCO','JSWSTEEL','TATASTEEL'],'एनर्जी/पॉवर':['NTPC','ONGC','POWERGRID','RELIANCE'],'इन्फ्रा/कॅपिटल गुड्स':['ADANIENT','ADANIPORTS','BEL','LT','ULTRACEMCO','GRASIM'],'कन्झ्युमर':['ASIANPAINT','ETERNAL','TITAN','TRENT'],'टेलिकॉम':['BHARTIARTL']};
 const SECT={};Object.entries(secDef).forEach(([k,a])=>a.forEach(s=>SECT[s]=k));
 const IND={'Information Technology':'IT','Fast Moving Consumer Goods':'FMCG','Automobile and Auto Components':'Auto','Oil Gas & Consumable Fuels':'Oil & Gas','Financial Services':'Financials','Metals & Mining':'Metals','Capital Goods':'Cap Goods','Construction Materials':'Cement','Consumer Services':'Cons. Services','Consumer Durables':'Cons. Durables','Telecommunication':'Telecom','Media Entertainment & Publication':'Media'};
-const DEF={capital:200000,riskPct:1,bodyPct:60,nearPct:2,volX:1.5,fresh:5,brokerage:0,dp:15.93,mktFilter:1};
+const DEF={capital:200000,riskPct:1,bodyPct:60,nearPct:2,volX:1.5,fresh:5,brokerage:0,dp:15.93,mktFilter:1,learn:1};
 const SETUPS=['1W हाय','1M हाय','3M हाय','6M हाय','1Y हाय','पिव्होट ब्रेकआउट','इतर'];
 const TN={W:'1W',M:'1M',Q:'3M',H:'6M',Y:'1Y'};
 const TSET={W:'1W हाय',M:'1M हाय',Q:'3M हाय',H:'6M हाय',Y:'1Y हाय'};
@@ -189,6 +192,7 @@ function load(){
   j.settings=Object.assign({},DEF,j.settings||{});
   j.theme=j.theme||'dark';
   j.sigLog=j.sigLog||[];j.game=j.game||{p:0,w:0,sum:0};j.watch=j.watch||[];j.coachKey=j.coachKey||'';
+  j.lang=j.lang==='en'?'en':'mr';
   return j;
 }
 let S=load();
@@ -199,7 +203,7 @@ const getC=sym=>R.candles[sym]||S.candles[sym];
 const UNI=()=>[...new Set([...Object.keys(R.candles),...S.symbols.filter(s=>S.candles[s])])];
 function A(){if(!AC){AC=UNI().map(analyze).filter(Boolean);finishSignals(AC)}return AC}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('स्टोरेज भरलं! सेटिंग्जमधून JSON बॅकअप घे')}}
-function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.opacity=0,2600)}
+function toast(m){const t=$('toast');if(!t)return;t.textContent=typeof T==='function'?T(m):m;t.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.opacity=0,2600)}
 function secOf(sym){const m=R.meta[sym];if(m&&m.i)return IND[m.i]||m.i;return SECT[sym]||'इतर'}
 
 /* ---------- तारखा ---------- */
@@ -263,7 +267,7 @@ function analyze(sym){
     above=lv.find(e=>e[1]>last.c)||null;
   }
   const strength=['W','M','Q','H','Y'].filter(k=>T[k]&&T[k].st==='close').length;
-  const o={sym,last,chg:(last.c/prev.c-1)*100,T,vr,ma20:ma(20),ma50:ma(50),strongDay:strong(last.o,last.h,last.l,last.c),strongWeek:strong(W.o,W.h,W.l,W.c),wk:W,piv,pmHLC,above,below,strength,candles:c,sector:secOf(sym),quiet:quietRatio(c),rs:rsOf(c)};
+  const o={sym,last,chg:(last.c/prev.c-1)*100,T,vr,ma20:ma(20),ma50:ma(50),strongDay:strong(last.o,last.h,last.l,last.c),strongWeek:strong(W.o,W.h,W.l,W.c),wk:W,piv,pmHLC,above,below,strength,candles:c,sector:secOf(sym),quiet:quietRatio(c),rs:rsOf(c),atr:atrOf(c)};
   o.sig=signalOf(o);return o;
 }
 function charges(buy,sell,qty){
@@ -397,17 +401,17 @@ function chartSVG(cs,levels){
 /* ---------- UI स्थिती ---------- */
 const TABS=[['dash','dash','डॅशबोर्ड'],['scan','scan','स्कॅनर'],['tools','tools','टूल्स'],['port','port','पोर्टफोलिओ'],['data','gear','सेटिंग्ज']];
 let TAB='dash',OPEN=null,PS='open',TS='plan',FP=false,LIM=50;
-const F={tiers:[],sg:false,rs:false,all:false,near:false,vol:false,m20:false,m50:false,sd:false,sw:false,pv:false,sec:'',sort:'str',q:''};
+const F={tiers:[],sg:false,rs:false,all:false,near:false,vol:false,m20:false,m50:false,sd:false,sw:false,pv:false,bp:false,sec:'',sort:'str',q:''};
 let PV={sym:'',h:'',l:'',c:''};
 let PL={sym:'',entry:'',sl:'',tgt:'',days:5,setup:'इतर',reason:''};
 let PLR=null;
-function resetF(){Object.assign(F,{tiers:[],sg:false,rs:false,all:false,near:false,vol:false,m20:false,m50:false,sd:false,sw:false,pv:false,sec:'',sort:'str',q:''});LIM=50;OPEN=null}
+function resetF(){Object.assign(F,{tiers:[],sg:false,rs:false,all:false,near:false,vol:false,m20:false,m50:false,sd:false,sw:false,pv:false,bp:false,sec:'',sort:'str',q:''});LIM=50;OPEN=null}
 function go(t){TAB=t;render();window.scrollTo(0,0)}
 function render(){
   document.body.classList.toggle('light',S.theme==='light');
   const o=mktOpen();
   $('mk').innerHTML=`<i class="dot ${o?'on':''}"></i>${o?'मार्केट चालू':'मार्केट बंद'}`;
-  $('rf').innerHTML=ic('refresh');$('th').innerHTML=ic('moon');
+  $('rf').innerHTML=ic('refresh');$('th').innerHTML=ic('moon');langBtn();
   $('nav').innerHTML=TABS.map(t=>`<button class="${TAB===t[0]?'on':''}" onclick="go('${t[0]}')">${ic(t[1])}${t[2]}</button>`).join('');
   $('app').innerHTML=({dash:vDash,scan:vScan,tools:vTools,port:vPort,data:vData})[TAB]();
   if(TAB==='scan')renderList();
@@ -438,12 +442,12 @@ function vScan(){
   const secs=[...new Set(a.map(x=>x.sector))].sort();
   const chip=(on,fn,t)=>`<span class="chip ${on?'on':''}" onclick="${fn}">${t}</span>`;
   const sel=(v,t)=>`<option value="${v}" ${F.sort===v?'selected':''}>${t}</option>`;
-  const nAct=['sg','rs','all','near','vol','m20','m50','sd','sw','pv'].filter(k=>F[k]).length+(F.sec?1:0);
+  const nAct=['sg','rs','all','near','vol','m20','m50','sd','sw','pv','bp'].filter(k=>F[k]).length+(F.sec?1:0);
   let h=`<div class="top" style="margin-bottom:10px"><div><div style="font-size:20px;font-weight:700;letter-spacing:-.02em">स्कॅनर</div><div class="mut">${a.length} स्टॉक्स${lastD?' · भाव '+lastD:''}${R.updated?' · अपडेट '+esc(updTxt()):''}</div></div></div>`;
   if(!a.length)h+=`<div class="p empty"><b>भाव डेटा नाही</b>डॅशबोर्डवर सूचना बघ किंवा सेटिंग्जमध्ये CSV टाक.</div>`;
   h+=`<div class="chips sc">${Object.keys(TN).map(k=>chip(F.tiers.includes(k),`ft('${k}')`,TN[k]+' हाय')).join('')}${chip(F.near,"fl('near')",'हाय जवळ')}${chip(FP||nAct>0,"FP=!FP;render()",'फिल्टर'+(nAct?' ('+nAct+')':''))}</div>`;
   if(FP){
-    h+=`<div class="p" style="margin-top:6px"><div class="chips">${chip(F.sg,"fl('sg')",'फक्त A/B सिग्नल')}${chip(F.rs,"fl('rs')",'Nifty पेक्षा वरचढ (RS)')}${chip(F.all,"fl('all')",'निवडलेले सगळे एकत्र')}${chip(F.vol,"fl('vol')",'व्हॉल्यूम '+S.settings.volX+'x+')}${chip(F.m20,"fl('m20')",'MA20 वर')}${chip(F.m50,"fl('m50')",'MA50 वर')}${chip(F.sd,"fl('sd')",'आजची स्ट्राँग ग्रीन')}${chip(F.sw,"fl('sw')",'वीकली स्ट्राँग ग्रीन')}${chip(F.pv,"fl('pv')",'क्लोज मंथली R1 वर')}</div>
+    h+=`<div class="p" style="margin-top:6px"><div class="chips">${chip(F.sg,"fl('sg')",'फक्त A/B सिग्नल')}${chip(F.rs,"fl('rs')",'Nifty पेक्षा वरचढ (RS)')}${chip(F.all,"fl('all')",'निवडलेले सगळे एकत्र')}${chip(F.vol,"fl('vol')",'व्हॉल्यूम '+S.settings.volX+'x+')}${chip(F.m20,"fl('m20')",'MA20 वर')}${chip(F.m50,"fl('m50')",'MA50 वर')}${chip(F.sd,"fl('sd')",'आजची स्ट्राँग ग्रीन')}${chip(F.sw,"fl('sw')",'वीकली स्ट्राँग ग्रीन')}${chip(F.pv,"fl('pv')",'क्लोज मंथली R1 वर')}${chip(F.bp,"fl('bp')",tx('बेस तयार (VCP/कप)','Base ready (VCP/cup)'))}</div>
 <div class="grid2"><select onchange="F.sec=this.value;LIM=50;render()"><option value="">सगळे सेक्टर</option>${secs.map(s=>`<option ${F.sec===s?'selected':''}>${esc(s)}</option>`).join('')}</select><select onchange="F.sort=this.value;renderList()">${sel('score','सिग्नल स्कोर')}${sel('str','स्ट्रेंथ')}${sel('vol','व्हॉल्यूम')}${sel('chg','आजचा %')}${sel('sym','नाव')}</select></div><span class="chip" onclick="resetF();render()">सगळे फिल्टर काढा</span></div>`;
   }
   h+=`<input style="margin:8px 0 6px" placeholder="स्टॉक शोध…" value="${esc(F.q)}" oninput="F.q=this.value;LIM=50;renderList()"><div class="mut" style="margin-bottom:10px">✓ क्लोज ब्रेकआउट · ~ फक्त विक (कमजोर) · ↗ हाय जवळ</div><div id="list"></div>`;
@@ -466,6 +470,7 @@ function filt(){
     if(F.sd&&!x.strongDay)return false;
     if(F.sw&&!x.strongWeek)return false;
     if(F.pv&&!(x.piv&&x.last.c>x.piv.R1))return false;
+    if(F.bp&&!(x.base&&x.base.state==='ready'))return false;
     return true;
   });
   const so={str:(a,b)=>b.strength-a.strength||(b.vr||0)-(a.vr||0),vol:(a,b)=>(b.vr||0)-(a.vr||0),chg:(a,b)=>b.chg-a.chg,score:(a,b)=>(b.sig?b.sig.score:-1)-(a.sig?a.sig.score:-1),sym:(a,b)=>a.sym<b.sym?-1:1};
@@ -491,7 +496,7 @@ function rowHTML(x){
   if(x.rs!=null&&Math.abs(x.rs)>=3)info.push('Nifty पेक्षा '+(x.rs>0?'+':'')+x.rs.toFixed(0)+'%');
   const nm=(R.meta[x.sym]&&R.meta[x.sym].n)||x.sector;
   const cls=x.strength>=3?'s3':x.strength>=1?'s1':'';
-  let h=`<div class="rw ${cls}" data-s="${esc(x.sym)}" onclick="tog(this.dataset.s)"><div class="rt"><div class="rl"><div class="sym">${esc(x.sym)}${x.sig?`<span class="gr g${x.sig.grade}">${x.sig.grade}</span>`:''}${x.strength>=3?'<span class="bdg up">स्ट्राँग</span>':''}</div><div class="nm">${esc(nm)}</div></div><div class="sp">${spark(x.candles.slice(-30).map(c=>c.c),64,28)}</div><div class="rr"><div class="num px">${f2(x.last.c)}</div>${chp(x.chg)}</div></div><div>${['W','M','Q','H','Y'].map(tc).join('')}</div><div class="mut" style="margin-top:5px">${info.join(' · ')}${x.strongDay?' · 🟢 स्ट्राँग ग्रीन':''}${x.strongWeek?' · 🟢 वीकली स्ट्राँग':''}</div>`;
+  let h=`<div class="rw ${cls}" data-s="${esc(x.sym)}" onclick="tog(this.dataset.s)"><div class="rt"><div class="rl"><div class="sym">${esc(x.sym)}${x.sig?`<span class="gr g${x.sig.grade}">${x.sig.grade}</span>`:''}${x.strength>=3?'<span class="bdg up">स्ट्राँग</span>':''}</div><div class="nm">${esc(nm)}</div></div><div class="sp">${spark(x.candles.slice(-30).map(c=>c.c),64,28)}</div><div class="rr"><div class="num px">${f2(x.last.c)}</div>${chp(x.chg)}</div></div><div>${['W','M','Q','H','Y'].map(tc).join('')}</div><div class="mut" style="margin-top:5px">${info.join(' · ')}${x.strongDay?' · 🟢 स्ट्राँग ग्रीन':''}${x.strongWeek?' · 🟢 वीकली स्ट्राँग':''}${x.base?' · '+(x.base.state==='broke'?'🚀 ':'🧱 ')+baseName(x.base.type):''}</div>`;
   if(OPEN===x.sym)h+=detail(x);
   return h+'</div>';
 }
@@ -579,7 +584,7 @@ function addPlanTrade(){
   if(!PLR)return;
   if(!PL.sym){toast('स्टॉकचं नाव टाक');return}
   if(!planOK())return;
-  S.trades.push({id:Date.now(),sym:PL.sym,entry:PLR.entry,qty:PLR.qty,sl:PLR.sl,tgt:PLR.tgt,date:today(),plan:+PL.days,setup:PL.setup,reason:PL.reason,status:'open',sl0:PLR.sl});
+  S.trades.push({id:Date.now(),sym:PL.sym,entry:PLR.entry,qty:PLR.qty,sl:PLR.sl,tgt:PLR.tgt,date:today(),plan:+PL.days,setup:PL.setup,reason:PL.reason,status:'open',sl0:PLR.sl,grade:planGrade(),light:MK?MK.light:''});
   PLC=[false,false,false,false];save();toast('ट्रेड पोर्टफोलिओमध्ये टाकला');PS='open';go('port');
 }
 
@@ -610,11 +615,127 @@ function vData(){
 <div class="p"><b>लाईव्ह भाव डेटा</b><table style="margin-top:6px"><tr><td>स्थिती</td><td><b>${txt}</b></td></tr><tr><td>स्टॉक्स</td><td class="num">${nR}</td></tr><tr><td>शेवटचा अपडेट</td><td class="num">${R.updated?esc(R.updated.replace('T',' ').slice(0,16)):'-'}</td></tr></table><div class="mut" style="margin-top:6px">GitHub वर दर 15 मिनिटांनी मार्केट वेळेत आपोआप अपडेट होतो. ॲप दर 5 मिनिटांनी नवा डेटा तपासतो.</div><button class="btn" onclick="loadRemote(false)">आत्ता रिफ्रेश कर</button>${R.status==='fail'?'<div class="mut" style="margin-top:8px">फाईल सापडली नाही. ॲप GitHub Pages वरून उघडला आहे का आणि Actions चालला आहे का ते बघ (README_SETUP.txt).</div>':''}</div>
 <div class="p"><b>स्वतःचा स्टॉक (CSV)</b><div class="mut">यादीत नसलेला स्टॉक हवा असेल तर. फाईलचं नाव स्टॉकचं नाव ठेव (उदा. PARAS.csv). Date, Open, High, Low, Close, Volume असलेली Yahoo/TradingView CSV चालते.</div><input type="file" accept=".csv,.txt" multiple onchange="loadFiles(this)" style="margin-top:8px">
 <div class="lbl">किंवा पेस्ट कर</div><input id="ps_sym" placeholder="स्टॉकचं नाव (उदा. PARAS)"><textarea id="ps_txt" rows="3" placeholder="Date,Open,High,Low,Close,Volume ..." style="margin-top:6px"></textarea><button class="btn sec2" onclick="loadPaste()">पेस्ट केलेला डेटा लोड कर</button>${S.symbols.length?`<div class="lbl">तुझे CSV स्टॉक्स (काढायला दाब)</div><div class="chips">${S.symbols.map(s=>`<span class="chip on" data-s="${esc(s)}" onclick="rmSym(this.dataset.s)">${esc(s)} ✕</span>`).join('')}</div>`:''}<div class="mut" style="margin-top:8px">कायमचा स्वतःचा स्टॉक जोडायचा असेल तर GitHub मधल्या extra_symbols.txt मध्ये त्याचं नाव टाक.</div></div>
-<div class="p"><b>सेटिंग्ज</b><div class="grid2">${fld('capital','भांडवल ₹')}${fld('riskPct','रिस्क % प्रति ट्रेड')}${fld('bodyPct','स्ट्राँग कॅन्डल बॉडी %')}${fld('nearPct','"हाय जवळ" किती % आत')}${fld('volX','व्हॉल्यूम किती पट')}${fld('fresh','3M/6M/1Y: ताजा ब्रेकआउट (दिवस)')}${fld('brokerage','ब्रोकरेज ₹ प्रति ऑर्डर')}${fld('dp','DP चार्ज ₹ (विक्रीवर)')}${fld('mktFilter','मार्केट फिल्टर (1 चालू, 0 बंद)')}</div></div>
+<div class="p"><b>सेटिंग्ज</b><div class="grid2">${fld('capital','भांडवल ₹')}${fld('riskPct','रिस्क % प्रति ट्रेड')}${fld('bodyPct','स्ट्राँग कॅन्डल बॉडी %')}${fld('nearPct','"हाय जवळ" किती % आत')}${fld('volX','व्हॉल्यूम किती पट')}${fld('fresh','3M/6M/1Y: ताजा ब्रेकआउट (दिवस)')}${fld('brokerage','ब्रोकरेज ₹ प्रति ऑर्डर')}${fld('dp','DP चार्ज ₹ (विक्रीवर)')}${fld('mktFilter','मार्केट फिल्टर (1 चालू, 0 बंद)')}${fld('learn',tx('स्वतः शिकलेले गुण (1 चालू, 0 बंद)','Learned points (1 on, 0 off)'))}</div></div>
 <div class="p"><b>बॅकअप</b><div class="mut">तुझे ट्रेड्स आणि जर्नल फक्त या फोनच्या ब्राउझरमध्ये साठतात. वेळोवेळी JSON बॅकअप घे.</div><button class="btn" onclick="exportJ()">JSON बॅकअप डाउनलोड</button><label style="margin-top:10px">बॅकअप परत लोड कर<input type="file" accept=".json" onchange="importJ(this)"></label><button class="btn red" onclick="clearAll()">माझे ट्रेड्स आणि CSV पुसा</button></div>
 ${vDataExtra()}<div class="mut" style="text-align:center;padding:6px">फक्त अभ्यास/नोंदीसाठी. हा गुंतवणूक सल्ला नाही. Yahoo चा डेटा थोडा उशिरा असू शकतो.</div>`;
 }
 
+
+</script>
+<script>
+/* ===== English / मराठी: भाषा बदल. मराठी मजकूर जसा आहे तसा; English निवडल्यावर स्क्रीनवरचा मजकूर बदलतो ===== */
+const tx=(mr,en)=>(typeof S!=='undefined'&&S.lang==='en')?en:mr;
+
+const EN_PAIRS=[
+['% · 10 दिवसांत सरासरी','% · avg in 10 days'],['% आणि','% and'],['% नफ्यात','% in profit'],['% बाकी','% to go'],['% वर क्लोज','% above, closed'],['% वर, उशीर झाला असेल','% above, may be late'],['% वर','% above'],['% विन','% wins'],['% विरुद्ध','% vs'],['% स्टॉक्स','% of stocks'],
+['(उतरतोय)','(falling)'],['(ग्रेड','(grade'],['(जुना)','(stale)'],['(भांडवलाचा','(of capital'],['(भांडवलाने मर्यादित)','(limited by capital)'],['(वाढतोय)','(rising)'],['(शांत)','(calm)'],['(स्कोअर','(score'],[') एंट्री',') entry'],
+['+1R झाला: SL एंट्रीवर (तोटा नाही)','+1R reached: SL at entry (no loss)'],['+2R झाला: नफा लॉक (+1R वर SL)','+2R reached: lock profit (SL at +1R)'],
+[', MA50 खाली',', below MA50'],[', MA50 वर',', above MA50'],[', ग्रेड',', grade'],[', टार्गेट',', target'],[', पुढचं टार्गेट',', next target'],[', व्हॉल्यूम 1.5x+',', volume 1.5x+'],[', व्हॉल्यूम शिवाय',', without volume'],[', सामान्य व्हॉल्यूम',', normal volume'],[', स्टॉपलॉस',', stop-loss'],['. एंट्री','. Entry'],['. फक्त अभ्यासासाठी.','. For study only.'],
+['10 दिवस होल्ड चांगला','Holding 10 days is better'],['10 दिवस होल्डमध्ये जास्त ट्रेड नफ्यात (','More trades are in profit when held 10 days ('],['10 दिवसांत ना टार्गेट ना SL, क्लोज','Neither target nor SL in 10 days, close'],['10 दिवसांनी सरासरी','Average after 10 days'],['10 दिवसांत','in 10 days'],['10 दिवस','10 days'],
+['1M हाय','1M high'],['1W हाय','1W high'],['1Y हाय','1Y high'],['20 दिवसांत','in 20 days'],['30 नमुना प्रवास','30 sample paths'],['3M हायपासून','from 3M high'],['3M हायला','to 3M high'],['3M हाय','3M high'],['3M/6M/1Y: ताजा ब्रेकआउट (दिवस)','3M/6M/1Y: fresh breakout (days)'],
+['5 की 10 दिवस?','5 or 10 days?'],['5 दिवस होल्ड चांगला','Holding 5 days is better'],['5 दिवस होल्डमध्ये जास्त ट्रेड नफ्यात (','More trades are in profit when held 5 days ('],['5 दिवसांनी सरासरी','Average after 5 days'],['5 दिवस','5 days'],
+['52 आठवड्यांच्या हायजवळ किंवा वर','Near or above 52-week high'],['6M हाय','6M high'],['API की चुकीची आहे','API key is wrong'],['API की','API key'],['C ग्रेड: ट्रेड नको','Grade C: skip this trade'],['DP चार्ज ₹ (विक्रीवर)','DP charge ₹ (on sell)'],
+['GitHub वर दर 15 मिनिटांनी मार्केट वेळेत आपोआप अपडेट होतो. ॲप दर 5 मिनिटांनी नवा डेटा तपासतो.','On GitHub, data updates automatically every 15 minutes during market hours. The app checks for new data every 5 minutes.'],
+['GitHub वर ॲप चालू झाल्यावर हा गेम चालेल.','This game works once the app is running on GitHub.'],['H, L, C टाक.','Enter H, L, C.'],['JSON बॅकअप डाउनलोड','Download JSON backup'],['MA20 च्या वर','Above MA20'],['MA20 वर','Above MA20'],['MA50 खाली','Below MA50'],['MA50 च्या वर','Above MA50'],['MA50 वर','Above MA50'],
+['Nifty 500 मधले सगळे ताजे हाय ब्रेकआउट: एंट्री क्लोजवर, SL कॅन्डल Low खाली, टार्गेट 2R, 10 दिवस होल्ड.','All fresh high breakouts in Nifty 500: entry at close, SL below candle low, target 2R, hold 10 days.'],
+['Nifty MA20 च्या वर','Nifty above MA20'],['Nifty MA20 च्या खाली','Nifty below MA20'],['Nifty MA50 च्या वर','Nifty above MA50'],['Nifty MA50 च्या खाली','Nifty below MA50'],
+['Nifty MA20 च्या','Nifty MA20 -'],['Nifty MA50 च्या','Nifty MA50 -'],['Nifty Swing · आजचा सिग्नल ·','Nifty Swing · Signal of the day ·'],['Nifty पेक्षा मागे','Behind Nifty'],['Nifty पेक्षा वरचढ (RS)','Outperforming Nifty (RS)'],['Nifty पेक्षा +','vs Nifty +'],['Nifty पेक्षा','vs Nifty'],['Nifty यादी','Nifty list'],
+['SL आधी','SL first'],['SL ठरवला आहे आणि तो पाळणार','SL is set and I will follow it'],['SL पाळला नाही:','SL not followed:'],['SL बदला','Change SL'],['SL वर सरकवला:','SL moved up:'],['Traditional पिव्होट (TradingView सारखे): P, R1–R5, S1–S4','Traditional pivots (like TradingView): P, R1–R5, S1–S4'],['WhatsApp शेअर','Share on WhatsApp'],
+['~ फक्त विक','~ wick only'],['· अपडेट','· updated'],['· आत्ताचा भाव','· current price'],['· ग्रेड','· grade'],['· टार्गेट (2R)','· target (2R)'],['· टार्गेट','· target'],['· ब्रेकआउट:','· breakouts:'],['· भाव','· price'],['· मागच्या 2 वर्षांत Nifty 500 मध्ये','· in the last 2 years in Nifty 500,'],['· वॉचलिस्ट:','· watchlist:'],['· शांतता','· calm'],['· सगळे SL हिट झाले तर कमाल तोटा','· if all SLs hit, max loss'],['· स्कोअर','· score'],['· 🟢 वीकली स्ट्राँग','· 🟢 weekly strong'],['· 🟢 स्ट्राँग ग्रीन','· 🟢 strong green'],
+['अजून नोंद नाही. मार्केट बंद झाल्यावर ॲप उघडलं की आजचे सिग्नल्स नोंदवले जातात.','No records yet. Open the app after market close and today\'s signals get logged.'],['अजून बंद ट्रेड नाही','No closed trades yet'],['अजून','Still'],['अटी पूर्ण','conditions met'],['अनिश्चित','uncertain'],
+['आज कोणता सेक्टर मजबूत आहे?','Which sector is strong today?'],['आज कोणताही स्टॉक हाय तोडत नाही.','No stock is breaking a high today.'],['आज चांगला सिग्नल नाही.','No good signal today.'],['आज ट्रेड घ्यावा का?','Should I trade today?'],['आज नवा ट्रेड घ्यावा का?','Should I take a new trade today?'],['आज सगळ्यात चांगला सिग्नल कोणता आणि का?','What is the best signal today and why?'],
+['आजचा बदल % →','Today\'s change % →'],['आजचा %','Today %'],['आजची कॅन्डल: O','Today\'s candle: O'],['आजची स्ट्राँग ग्रीन','Strong green today'],['आजचे सिग्नल्स','Today\'s signals'],['आठवड्याचा रिपोर्ट','Weekly report'],['आणखी दाखव (','Show more ('],['आणखी','more'],['आत्ता रिफ्रेश कर','Refresh now'],['आधीच','Already'],['आहे.','.'],['आज','Today'],
+['इतर','Other'],['इतिहास अजून तयार नाही','History is not ready yet'],['इतिहास डेटा (history.json) सापडला नाही. GitHub वर ॲप चालू झाल्यावर हा भाग काम करेल.','History data (history.json) not found. This part works once the app runs on GitHub.'],['इतिहास डेटा नाही','No history data'],['इतिहास डेटा लोड होत आहे…','Loading history data…'],['इतिहास लोड होत आहे…','Loading history…'],['इतिहासावरून भर','Fill from history'],['इतिहासावरून भरलं (टार्गेट 2R चा दर)','Filled from history (2R target rate)'],
+['इन्फ्रा/कॅपिटल गुड्स','Infra/Capital goods'],['इमेज डाउनलोड झाली, WhatsApp मध्ये पाठव','Image downloaded, send it on WhatsApp'],['इमेज बनवता आली नाही','Could not create the image'],
+['उघड','Open'],['उत्तर मिळालं नाही.','No answer received.'],['उदा. SL हलवला, घाई केली…','e.g. moved SL, rushed in…'],['उभा अक्ष: 3M हायपासूनचं अंतर · आकार: व्हॉल्यूम · हिरवा = A, केशरी = B, राखाडी = इतर','Vertical axis: distance from 3M high · size: volume · green = A, orange = B, grey = others'],
+['एंट्री आणि स्टॉपलॉस टाक.','Enter entry and stop-loss.'],['एंट्रीचं कारण','Reason for entry'],['एंट्री','Entry'],['एकूण ओपन नफा/तोटा','Total open profit/loss'],['एकूण ट्रेड्स','Total trades'],['एकूण नेट (चार्जेस नंतर)','Total net (after charges)'],['एक्झिट भाव बरोबर टाक','Enter a valid exit price'],['एक्झिट भाव','Exit price'],['एक्झिटची वेळ झाली','Time to exit'],['एक्झिटला उशीर:','Late exit:'],
+['एखाद्या जुन्या दिवशी स्टॉकचं नाव लपवून चार्ज दाखवतो. तू ठरव: खरेदी की सोडून द्या? SL कॅन्डल Low खाली, टार्गेट 2R, 10 दिवस. तुझा स्कोअर:','Shows the chart of a past day with the stock name hidden. You decide: buy or skip? SL below candle low, target 2R, 10 days. Your score:'],
+['एनर्जी/पॉवर','Energy/Power'],['ऐका… (पुन्हा दाबलं तर थांबेल)','Listen… (press again to stop)'],['ऐकू आलं नाही, पुन्हा प्रयत्न कर','Could not hear, try again'],['ऑटो','Auto'],['ओपन ट्रेड नाही','No open trades'],['ओपन ट्रेड्स','open trades'],['ओपन (','Open ('],
+['कन्झ्युमर','Consumer'],['कमजोर','Weak'],['कमाल तोटा (SL हिट)','Max loss (SL hit)'],['करून GitHub मधल्या hunt.txt मध्ये टाक.','and paste it into hunt.txt on GitHub.'],['कायमचा स्वतःचा स्टॉक जोडायचा असेल तर GitHub मधल्या extra_symbols.txt मध्ये त्याचं नाव टाक.','To add your own stock permanently, put its name in extra_symbols.txt on GitHub.'],
+['कारण:','Reason:'],['काही सेकंद थांब.','Wait a few seconds.'],['किंमत','Price'],['किंवा पेस्ट कर','Or paste'],['किती % आत','within how many %'],['की साठवली','Key saved'],['कॅन्डल चार्ट आणि पिव्होट लेव्हल्स','Candle chart and pivot levels'],['कॉपी झालं नाही','Copy failed'],
+['कोच वापरायला Claude API की लागते. ती फक्त या फोनमध्ये साठते आणि प्रत्येक प्रश्नाला थोडे पैसे लागतात. नसेल तर कोच सोडून बाकी सगळं चालतं.','The coach needs a Claude API key. It is stored only on this phone and each question costs a little. Without it, everything else still works.'],
+['कोच वापरायला Claude API की लागते. ती सेटिंग्जमध्ये टाक. ती फक्त तुझ्या फोनमध्ये साठते आणि प्रत्येक प्रश्नाला थोडे पैसे लागतात.','The coach needs a Claude API key. Enter it in Settings. It is stored only on your phone and each question costs a little.'],
+['कोच:','Coach:'],['कोच','Coach'],['क्लोज मंथली R1 वर','Close above monthly R1'],['क्लोज','Close'],['क्वांटिटी 0 (भांडवल/रिस्क कमी)','Quantity 0 (capital/risk too low)'],['खराब (10%)','Bad (10%)'],['खरेदी करा','Buy'],['खाली','below'],['गुंतवणूक','Invested'],['ग्रेड','Grade'],['घटले','fell'],
+['चा CSV डेटा काढून टाकायचा?',' CSV data: remove it?'],['चा आत्ताचा भाव?',' current price?'],['चा नवा स्टॉपलॉस?',' new stop-loss?'],['चांगला (90%)','Good (90%)'],['चांगले सिग्नल आहेत.','good signals.'],['चार्जेस अंदाजे आहेत (डिलिव्हरी, STT 0.1% दोन्ही बाजूला). ब्रोकरेज सेटिंग्जमध्ये बदलता येते.','Charges are approximate (delivery, STT 0.1% on both sides). Brokerage can be changed in Settings.'],
+['चालव','Run'],['चालू (दिवस','Running (day'],['चालू ✓','Working ✓'],['चूक / शिकवण (बोलूनही सांगता येतं)','Mistake / lesson (you can dictate it)'],['चेकलिस्ट अपूर्ण आहे. तरीही ट्रेड टाकायचा?','Checklist is incomplete. Add the trade anyway?'],['च्या वर','above'],
+['जर्नल (','Journal ('],['जर्नलमध्ये 10+ बंद ट्रेड हवेत','Need 10+ closed trades in the journal'],['जर्नलवरून भर','Fill from journal'],['जर्नलवरून भरलं','Filled from journal'],['जवळच रेझिस्टन्स (','Resistance nearby ('],['जुना डेटा (नेट/सर्व्हर अडचण)','Old data (network/server problem)'],
+['टाइम मशीन स्कोअर:','Time machine score:'],['टाइम मशीन','Time Machine'],['टार्गेट (2R) आधी','Target (2R) first'],['टार्गेट टाक (एंट्रीपेक्षा जास्त)','Enter a target (above entry)'],['टार्गेटवर नफा','Profit at target'],['टार्गेट','Target'],['टूल्स','Tools'],['टेलिकॉम','Telecom'],
+['टेलिग्राम अलर्ट (GitHub वर)','Telegram alerts (on GitHub)'],['टॉप गेनर्स आणि लूजर्स','Top gainers and losers'],['ट्रेड आधीच ओपन आहेत. एकाच सेक्टरवर जास्त भार नको.','trades are already open. Do not overload one sector.'],['ट्रेड ओपन आहेत.','trades are open.'],['ट्रेड ठरलेल्या दिवसांनंतरही धरून ठेवले (','trades were held beyond the planned days ('],
+['ट्रेड पोर्टफोलिओमध्ये टाकला','Trade added to portfolio'],['ट्रेड प्लॅन करा','Plan trade'],['ट्रेड बंद करा','Close trade'],['ट्रेड बंद केल्यावर इथे जर्नल आणि आकडेवारी दिसेल.','After you close trades, the journal and stats appear here.'],['ट्रेड बंद:','Trade closed:'],['ट्रेडआधी चेकलिस्ट','Pre-trade checklist'],
+['ट्रेडचा SL वर सरकवता येईल','trade(s) can have SL moved up'],['ट्रेडची एक्झिटची वेळ झाली','trade(s) due for exit'],['ट्रेडनंतर तोट्यात राहण्याची शक्यता','Chance of being in loss after trades'],['ट्रेडमध्ये तोटा ठरलेल्या रिस्कपेक्षा जास्त झाला (','trades lost more than the planned risk ('],['ट्रेड्सची संख्या','Number of trades'],['ट्रेड','Trade'],
+['डिलीट','Delete'],['डॅशबोर्डवर सूचना बघ किंवा सेटिंग्जमध्ये CSV टाक.','See the note on the dashboard or add a CSV in Settings.'],['डॅशबोर्ड','Dashboard'],['डेटा अपडेट झाला ·','Data updated ·'],['डेटा आणता आला नाही','Could not fetch data'],['डेटा कमी आहे.','Not enough data.'],['डेटा कमी','Not enough data'],['डेटा फाईल सापडली नाही','Data file not found'],['डेटा लोड होत आहे…','Loading data…'],
+['तयारी चालू आहे…','Preparing…'],['तुझा विन रेट आणि रिवॉर्ड टाक. ॲप 2000 वेळा तुझं ट्रेडिंग खेळून बघतं आणि सांगतं किती घसरण होऊ शकते.','Enter your win rate and reward. The app replays your trading 2000 times and tells you how big a drawdown can get.'],
+['तुझे CSV स्टॉक्स (काढायला दाब)','Your CSV stocks (tap to remove)'],['तुझे ट्रेड्स आणि CSV डेटा पुसायचे? आधी JSON बॅकअप घे!','Erase your trades and CSV data? Take a JSON backup first!'],['तुझे ट्रेड्स आणि जर्नल फक्त या फोनच्या ब्राउझरमध्ये साठतात. वेळोवेळी JSON बॅकअप घे.','Your trades and journal are stored only in this phone\'s browser. Take a JSON backup regularly.'],['तुझ्या नोंदी:','Your notes:'],['तुझे','Your'],
+['तुझ्या ॲपमधला डेटा (सिग्नल्स, मार्केट लाईट, ट्रेड्स, जर्नल) वाचून मराठीत उत्तर देतो. फक्त शिकण्यासाठी, गुंतवणूक सल्ला नाही.','Reads the data in your app (signals, market light, trades, journal) and answers. For learning only, not investment advice.'],['तू खरेदी केलीस.','You bought.'],['तू सोडून दिलं.','You skipped.'],
+['त्रुटी','Error'],['थीम','Theme'],['दाब.','Tap.'],['दिवस (एक्झिट','days (exit'],['दिवस लोड','days loaded'],['दिवसांचा एक्झिट','-day exit'],['दिवसांत लागलं (+2R)','days (+2R)'],['दिवसांत लागला (-1R)','days (-1R)'],['दिवसांत). होल्डमध्ये धोका!',' days). Risky to hold!'],['दिवसांत (','days ('],['दिवसांत','days'],['दिवस','days'],
+['दोन्ही जवळपास सारखे','Both are about the same'],['दोन्हींचा नफ्याचा दर जवळपास सारखा आहे (','The profit rate is about the same for both ('],['नमस्कार. आजचा मार्केट लाईट','Hello. Today\'s market light is'],
+['नवा A ग्रेड सिग्नल आला किंवा वॉचलिस्टमधला स्टॉक हायच्या दारात आला की फोनवर टेलिग्राम मेसेज येतो. सेटअप README_SETUP.txt मध्ये आहे. वॉचलिस्टमधली यादी डॅशबोर्डवरून','You get a Telegram message when a new A-grade signal appears or a watchlist stock reaches a high. Setup is in README_SETUP.txt. Copy the watchlist from the dashboard'],
+['नवे ट्रेड टाळा.','Avoid new trades.'],['नाव','Name'],['निकाल आला','Result in'],['निकाल आले आहेत. 10+ झाल्यावर आकडे जास्त विश्वासार्ह होतील.','results are in. Numbers get more reliable after 10+.'],['निकाल:','Result:'],['निळी रेषा = SL, पिवळ्या = एंट्री/टार्गेट. शेवटचे 10 दिवस आत्ता उघड झाले.','Blue line = SL, yellow = entry/target. The last 10 days are now revealed.'],['निवडलेले सगळे एकत्र','All selected together'],['निष्कर्ष:','Verdict:'],['नेट','Net'],['नोंदवलेले सिग्नल्स:','Logged signals:'],
+['पिवळा: अर्धी क्वांटिटी घे, फक्त चांगले सिग्नल','Yellow: take half quantity, good signals only'],['पिवळा','Yellow'],['पिवळी = P · केशरी = R · निळी = S · शेवटचा भाव','Yellow = P · orange = R · blue = S · last price'],['पिव्होट टूल','Pivot tool'],['पिव्होट ब्रेकआउट','Pivot breakout'],['पिव्होट','Pivot'],['पुढचा','Next'],['पुन्हा प्रयत्न कर','Try again'],['पेस्ट केलेला डेटा लोड कर','Load pasted data'],
+['पैसे 100 वरून सुरू. 30 नमुना प्रवास (हिरवे = नफ्यात, लाल = तोट्यात)','Money starts at 100. 30 sample paths (green = profit, red = loss)'],['पोर्टफोलिओमध्ये टाक','Add to portfolio'],['पोर्टफोलिओ','Portfolio'],['प्रति ट्रेड अपेक्षित R','Expected R per trade'],['प्लॅनर','Planner'],
+['फक्त A/B सिग्नल','Only A/B signals'],['फक्त अभ्यास/नोंदीसाठी. हा गुंतवणूक सल्ला नाही. Yahoo चा डेटा थोडा उशिरा असू शकतो.','For study/records only. Not investment advice. Yahoo data may be slightly delayed.'],['फक्त अभ्यासासाठी, गुंतवणूक सल्ला नाही.','For study only, not investment advice.'],
+['फाईल सापडली नाही. ॲप GitHub Pages वरून उघडला आहे का आणि Actions चालला आहे का ते बघ (README_SETUP.txt).','File not found. Check that the app is opened from GitHub Pages and that Actions has run (README_SETUP.txt).'],['फाईल्स लोड झाल्या','Files loaded'],['फार्मा/हेल्थ','Pharma/Health'],['फिल्टर','Filter'],
+['बँक/फायनान्स','Banks/Finance'],['बंद करा','Close'],['बरोबर','correct'],['बाकी)',' left)'],['बाजार','Market'],['बुडबुडा दाब','Tap a bubble'],['बॅकअप परत लोड कर','Restore backup'],['बॅकअप लोड झाला','Backup loaded'],['बॅकअप','Backup'],['बॅकटेस्ट: मागची 2 वर्षं','Backtest: last 2 years'],['बोल…','Speak…'],
+['ब्रेकआउट आधी','Before breakout'],['ब्रेकआउट झाला','Breakout happened'],['ब्रेकआउट झोन','Breakout zone'],['ब्रेकआउट रडार','Breakout radar'],['ब्रेकआउट','Breakout'],['ब्रेकइव्हन भाव','Breakeven price'],['ब्रोकरेज ₹ प्रति ऑर्डर','Brokerage ₹ per order'],
+['भांडवल किंवा रिस्क कमी पडतंय, 1 शेअरही येत नाही.','Capital or risk is too low, not even 1 share fits.'],['भांडवल ₹','Capital ₹'],['भाव डेटा अजून जोडलेला नाही','Price data is not connected yet'],['भाव डेटा नाही','No price data'],['भाव बदला','Change price'],['भावापासून','From price'],
+['मंथली R1 वर','above monthly R1'],['मंथली पिव्होट: P','Monthly pivot: P'],['मंथली पिव्होटच्या जवळ','Near monthly pivot'],['मध्यम','Medium'],['मराठी कोच (AI)','Trading Coach (AI)'],['मराठी ट्रेडिंग कोच (AI)','Trading Coach (AI)'],['मराठीत प्रश्न विचार…','Ask a question…'],['मागच्या 3 दिवसांच्या Low खाली SL','SL below the last 3 days\' low'],['मागच्या क्लोजपासून','from previous close'],['मागच्या महिन्याचा (मंथली)','Last month (monthly)'],
+['माझा पोर्टफोलिओ','My portfolio'],['माझी वॉचलिस्ट','My watchlist'],['माझे ट्रेड्स आणि CSV पुसा','Erase my trades and CSV'],['माझ्या ट्रेडिंगमध्ये कोणत्या चुका आहेत?','What mistakes am I making in my trading?'],['मार्केट चालू','Market open'],['मार्केट फिल्टर (1 चालू, 0 बंद)','Market filter (1 on, 0 off)'],['मार्केट फिल्टर बंद आहे (सेटिंग्ज).','Market filter is off (Settings).'],['मार्केट बंद','Market closed'],['मार्केट बबल मॅप','Market bubble map'],['मार्केट ब्रेडथ','Market breadth'],
+['मार्केट लाईट लाल आहे: नवे ट्रेड टाळणं चांगलं.','Market light is red: better to avoid new trades.'],['मार्केट लाईट लाल नाही','Market light is not red'],['मार्केट लाल: नवा ट्रेड नको','Market red: no new trade'],['मेटल/मायनिंग','Metals/Mining'],
+['या आठवड्यात बंद झालेला ट्रेड नाही.','No trade was closed this week.'],['या फिल्टरला कोणताही स्टॉक जुळला नाही.','No stock matches this filter.'],['या ब्राउझरमध्ये आवाजातून लिहिणं चालत नाही','Voice typing does not work in this browser'],['या ब्राउझरमध्ये कॉपी चालत नाही','Copy does not work in this browser'],['या सिग्नलचा ग्रेड C आहे.','This signal is grade C.'],['या सेक्टरचे (','Trades of this sector ('],['या स्टॉकवर आधी','On this stock earlier,'],
+['यादी कॉपी झाली, GitHub मधल्या hunt.txt मध्ये पेस्ट कर','List copied, paste it into hunt.txt on GitHub'],['यादी कॉपी','Copy list'],['यादीत नसलेला स्टॉक हवा असेल तर. फाईलचं नाव स्टॉकचं नाव ठेव (उदा. PARAS.csv). Date, Open, High, Low, Close, Volume असलेली Yahoo/TradingView CSV चालते.','If you want a stock not in the list. Name the file after the stock (e.g. PARAS.csv). A Yahoo/TradingView CSV with Date, Open, High, Low, Close, Volume works.'],
+['रद्द','Cancel'],['रिझल्ट / बातमी तपासली','Checked results / news'],['रिझल्ट','Results'],['रिपोर्ट कार्ड','Report card'],['रिफ्रेश','Refresh'],['रिस्क % ठरलेल्या मर्यादेत आहे','Risk % is within my limit'],['रिस्क % प्रति ट्रेड','Risk % per trade'],['रिस्क प्रति शेअर','Risk per share'],['रिस्क:रिवॉर्ड 2 पेक्षा कमी आहे. टार्गेट/SL पुन्हा बघ.','Risk:reward is below 2. Re-check target/SL.'],['रिस्क:रिवॉर्ड','Risk:reward'],['रिस्क %','Risk %'],
+['लाईव्ह भाव डेटा','Live price data'],['लागू करा','Apply'],['लाल: नवे ट्रेड टाळ','Red: avoid new trades'],['लाल','Red'],['लीडर पळाला, हे मागे','Leader ran, these lag'],['लीडर:','Leaders:'],['लेव्हलच्या 1.2% आत','within 1.2% of the level'],['लेव्हलच्या','of level'],['लेव्हल','Level'],['लोड होत आहे…','Loading…'],
+['वर सरकव:','move up:'],['वाईट काळात (10% वेळा) घसरण','Drawdown in bad times (10% of runs)'],['वाढले','rose'],['विचार करतोय…','Thinking…'],['विचार','Ask'],['विन रेट %','Win rate %'],['विन रेट','Win rate'],['विन','Wins'],['विश्लेषण चालू आहे…','Analysing…'],['वीकली स्ट्राँग ग्रीन','Weekly strong green'],['वीकली स्ट्राँग','Weekly strong'],
+['वेळा खेळून काढलेलं. रिस्क % कमी केली की घसरणही कमी होते.',' runs. Lower the risk % and the drawdown shrinks too.'],['वेळा: टार्गेट','times: target'],['वेळा','times'],['वॉचलिस्टमधून काढला',' removed from watchlist'],['वॉचलिस्टमधून काढ','Remove from watchlist'],['वॉचलिस्टमध्ये ठेवला',' added to watchlist'],['वॉचलिस्टमध्ये ठेव','Add to watchlist'],
+['व्हॉल्यूम कमी','Low volume'],['व्हॉल्यूम किती पट','Volume multiple'],['व्हॉल्यूमचा फरक (3M हाय): व्हॉल्यूमसह 10 दिवसांत','Volume difference (3M high): with volume, in 10 days'],['व्हॉल्यूम','Volume'],['शांतता नंतर स्फोट','Burst after calm'],['शिस्त चांगली दिसते. 👍','Discipline looks good. 👍'],['शेअर्स (क्वांटिटी)','Shares (quantity)'],['शेअर्स','shares'],['शेवटचा अपडेट','Last update'],
+['संख्या','Count'],['सगळे फिल्टर काढा','Clear all filters'],['सगळे बघा','See all'],['सगळे ब्रेकआउट','All breakouts'],['सगळे सेक्टर','All sectors'],['सगळ्या स्टॉक्सचा बबल मॅप','Bubble map of all stocks'],['सगळ्यात मोठी चूक:','Biggest mistake:'],['सगळे','All'],['सध्याचा डेटा बदलून हा बॅकअप लोड करायचा?','Replace current data and load this backup?'],
+['सरासरी R','Average R'],['सरासरी आजचा बदल','Average change today'],['सरासरी तोटा सरासरी नफ्यापेक्षा मोठा आहे. SL जवळ आणि टार्गेट लांब ठेव.','Average loss is bigger than average profit. Keep SL close and target far.'],['सरासरी नफा / तोटा','Average profit / loss'],['सरासरी रिवॉर्ड (R)','Average reward (R)'],['सरासरी होल्ड','Average hold'],
+['सलग 2 तोटे झाले आहेत. आज नवा ट्रेड घेऊ नकोस, आधी जर्नल बघ आणि शांत हो.','2 losses in a row. Do not take a new trade today, review your journal and calm down.'],['सलग 2 तोटे झाले आहेत. आज नवा ट्रेड घेऊ नकोस, आधी जर्नल बघ.','2 losses in a row. Do not take a new trade today, review your journal first.'],['सलग 5+ तोट्यांची शक्यता','Chance of 5+ losses in a row'],['सलग 7+ तोट्यांची शक्यता','Chance of 7+ losses in a row'],['सलग तोटे आले तर?','What if losses come in a row?'],['सामान्यतः सगळ्यात मोठी घसरण','Typical worst drawdown'],
+['सिग्नल रिपोर्ट आणि वॉचलिस्ट','Signal report and watchlist'],['सिग्नल स्कोर','Signal score'],['सिग्नल','Signals'],['सिम्युलेटर','Simulator'],['सेक्टर नक्कल: पुढचे उमेदवार','Sector sympathy: next candidates'],['सेक्टर हीटमॅप','Sector heatmap'],['सेटअप: 10 दिवसांत सरासरी','setups: average in 10 days'],['सेटअपनुसार','By setup'],['सेटअप','Setup'],['सेटिंग्जमध्ये जा','Go to Settings'],['सेटिंग्ज','Settings'],['सोडून द्या','Skip'],
+['स्कॅनरमधून स्टॉक निवडून','Pick a stock in the Scanner and tap'],['स्कॅनर','Scanner'],['स्टॉक निवड (किंवा खाली स्वतः H/L/C टाक)','Select stock (or enter H/L/C below)'],['स्टॉक शोध…','Search stock…'],['स्टॉकचं नाव (उदा. PARAS)','Stock name (e.g. PARAS)'],['स्टॉकचं नाव आणि बरोबर CSV टाक','Enter the stock name and a valid CSV'],['स्टॉकचं नाव टाक','Enter the stock name'],['स्टॉक्स · टाइम मशीन स्कोअर:','stocks · Time machine score:'],['स्टॉक्स ट्रॅक','Stocks tracked'],['स्टॉक्स हाय तोडत आहेत ·','stocks breaking highs ·'],['स्टॉक्स ·','stocks ·'],['स्टॉक्स','stocks'],['स्टॉक','Stock'],
+['स्टॉपलॉस एंट्रीपेक्षा कमी हवा (हे फक्त BUY साठी आहे).','Stop-loss must be below entry (this is for BUY only).'],['स्टॉपलॉस','Stop-loss'],['स्टोरेज भरलं! सेटिंग्जमधून JSON बॅकअप घे','Storage full! Take a JSON backup from Settings'],['स्ट्राँग कॅन्डल बॉडी %','Strong candle body %'],['स्ट्राँग ग्रीन कॅन्डल','Strong green candle'],['स्ट्राँग','Strong'],['स्ट्रेंथ','Strength'],['स्थिती','Status'],['स्थिर','flat'],['स्वतःचा स्टॉक (CSV)','Your own stock (CSV)'],
+['हा इतिहास आहे, पुढच्या नफ्याची हमी नाही.','This is history, no guarantee of future profit.'],['हा इतिहास आहे. चार्जेस आणि स्लिपेज धरलेले नाहीत.','This is history. Charges and slippage are not included.'],['हा ट्रेड डिलीट करायचा?','Delete this trade?'],['हा फक्त अभ्यासासाठी आहे, गुंतवणूक सल्ला नाही.','This is for study only, not investment advice.'],['हा ब्राउझर आवाजाला सपोर्ट करत नाही','This browser does not support speech'],
+['हाय जवळ','Near high'],['हाय दूर','High is far'],['हाय ब्रेकआउट','high breakout'],['हायच्या जवळ, उद्याचा वॉचलिस्ट','Near highs, tomorrow\'s watchlist'],['हायपासून','from high'],['हायला','to high'],['हाय','high'],['हिरवा: पूर्ण साइज चालेल','Green: full size is fine'],['हिरवा','Green'],['ही फाईल बरोबर नाही','This file is not valid'],['होल्ड दिवस','Hold days'],
+['ॲप GitHub Pages वर चालू केलं की सगळ्या Nifty स्टॉक्सचे भाव आपोआप येतील (README_SETUP.txt बघ). तोपर्यंत सेटिंग्जमध्ये CSV टाकून वापरता येतं.','Once the app runs on GitHub Pages, prices of all Nifty stocks arrive automatically (see README_SETUP.txt). Until then you can use CSV files in Settings.'],['ॲप रोज A/B सिग्नल्स नोंदवतं आणि 10 दिवसांनी तपासतं की टार्गेट (2R) आधी लागलं की SL.','The app logs A/B signals daily and after 10 days checks whether the target (2R) or the SL came first.'],['ॲपच्या सिग्नल्सचा खरा निकाल','Real results of the app\'s signals'],
+['— मॅन्युअल —','— Manual —'],['→ चार्जेस धरून','→ after charges'],['↗ जवळ','↗ near'],['⏰ एक्झिट वेळ','⏰ Exit time'],['◀ भाव इथे','◀ price here'],['⚠ 5+ ओपन ट्रेड आहेत. नवे घेताना काळजी घे.','⚠ 5+ open trades. Be careful before adding more.'],['⚠ एकाच सेक्टरचे 3+ ट्रेड आहेत.','⚠ 3+ trades in the same sector.'],['⚠ या आकड्यांवर नियम तोट्याचे आहेत (अपेक्षित R शून्य किंवा कमी).','⚠ With these numbers the rules lose money (expected R is zero or negative).'],['⚠ सलग 2 तोटे झाले आहेत. आज नवा ट्रेड घेऊ नकोस, आधी जर्नल बघ आणि शांत हो.','⚠ 2 losses in a row. Do not take a new trade today, review your journal and calm down.'],['⚠️ रिस्क:रिवॉर्ड 2 पेक्षा कमी आहे. टार्गेट/SL पुन्हा बघ.','⚠️ Risk:reward is below 2. Re-check target/SL.'],
+['✅ बरोबर निर्णय','✅ Right decision'],['✓ क्लोज ब्रेकआउट · ~ फक्त विक (कमजोर) · ↗ हाय जवळ','✓ closed breakout · ~ wick only (weak) · ↗ near high'],['✓ क्लोज वर','✓ closed above'],['❌ चुकला','❌ Wrong'],['🎤 मराठीत बोल','🎤 Speak'],['🎯 टार्गेट','🎯 Target'],['👀 दारात','👀 at the door'],['📅 नवा महिना सुरू झाला: मंथली पिव्होट लेव्हल्स आपोआप नव्या महिन्याचे झाले आहेत.','📅 A new month has started: monthly pivot levels have switched to the new month automatically.'],['📅 रिझल्ट','📅 Results'],
+['📊 इतिहास डेटा सापडला नाही','📊 History data not found'],['📊 इतिहास लोड होत आहे… थोड्या वेळाने पुन्हा उघड.','📊 Loading history… open again in a moment.'],['📊 इतिहास लोड होत आहे…','📊 Loading history…'],['📊 इतिहासात असे','📊 In history, such'],['📊 इतिहासात','📊 In history,'],['📊 पॅटर्न DNA','📊 Pattern DNA'],['🔊 ऐका','🔊 Listen'],
+['अर्धा नफा बुक केला (+1R)','Booked half profit (+1R)'],['बाजार','Market'],['भाव','Price'],['अपडेट','Updated'],['मराठीत','']
+];
+const ENMAP=EN_PAIRS.slice().sort((a,b)=>b[0].length-a[0].length);
+const DEVA=/[ऀ-ॿ]/;
+function T(s){
+  if(typeof s!=='string'||!s||typeof S==='undefined'||S.lang!=='en'||!DEVA.test(s))return s;
+  for(let i=0;i<ENMAP.length;i++){const p=ENMAP[i];if(s.indexOf(p[0])>=0)s=s.split(p[0]).join(p[1])}
+  return s.replace(/(^|[^\u0900-\u097F])वर(?![\u0900-\u097F])/g,'$1above');
+}
+function trNode(n){
+  if(n.nodeType===3){
+    const v=n.nodeValue;if(v&&DEVA.test(v)){const t=T(v);if(t!==v)n.nodeValue=t}
+  }else if(n.nodeType===1){
+    if(n.tagName==='SCRIPT'||n.tagName==='STYLE')return;
+    ['placeholder','title','aria-label'].forEach(a=>{const v=n.getAttribute&&n.getAttribute(a);if(v&&DEVA.test(v)){const t=T(v);if(t!==v)n.setAttribute(a,t)}});
+    for(let c=n.firstChild;c;c=c.nextSibling)trNode(c);
+  }
+}
+function trAll(){if(typeof document==='undefined')return;S.lang==='en'&&document.body&&trNode(document.body);if(document.documentElement)document.documentElement.lang=S.lang==='en'?'en':'mr'}
+function toggleLang(){S.lang=S.lang==='en'?'mr':'en';AC=null;save();render();trAll()}
+function setLang(l){if(S.lang===l)return;toggleLang()}
+function langBtn(){const b=$('lg');if(b){b.textContent=S.lang==='en'?'मर':'EN';b.setAttribute('aria-label',S.lang==='en'?'मराठी':'English')}}
+if(typeof MutationObserver!=='undefined'&&typeof document!=='undefined'){
+  new MutationObserver(ms=>{
+    if(S.lang!=='en')return;
+    for(const m of ms){
+      if(m.type==='childList')m.addedNodes.forEach(trNode);
+      else if(m.type==='characterData')trNode(m.target);
+      else if(m.type==='attributes')trNode(m.target);
+    }
+  }).observe(document.body||document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
+}
+if(typeof window!=='undefined'){
+  ['confirm','prompt','alert'].forEach(k=>{const o=window[k];if(typeof o==='function')window[k]=function(m,d){return o.call(window,T(String(m)),d)}});
+  if(typeof CanvasRenderingContext2D!=='undefined'){const f=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...r){return f.call(this,T(String(t)),...r)}}
+}
 
 </script>
 <script>
@@ -660,7 +781,7 @@ function signalOf(x){
   if(x.quiet!=null&&x.quiet<0.75){sc+=2;why.push('शांतता नंतर स्फोट')}
   if(x.rs!=null){if(x.rs>=5){sc+=1;why.push('Nifty पेक्षा +'+x.rs.toFixed(0)+'%')}else if(x.rs<=-5)warn.push('Nifty पेक्षा मागे')}
   const ext=(last.c/brk.level-1)*100;
-  if(ext>6){sc-=2;warn.push('हायपासून '+ext.toFixed(0)+'% वर, उशीर झाला असेल')}
+  if(ext>6){sc-=2;warn.push(tx('हायपासून '+ext.toFixed(0)+'% वर, उशीर झाला असेल',ext.toFixed(0)+'% above the high, may be late'))}
   let sl=Math.min(last.l,brk.level)*0.995;
   if((last.c-sl)/last.c>0.08)sl=last.c*0.92;
   const risk=last.c-sl;
@@ -682,7 +803,9 @@ function marketState(a){
   if(ix.length>=20){const m=ma(ix,20),up=ix[ix.length-1]>m;add(up,'Nifty MA20 च्या '+(up?'वर':'खाली'))}
   if(ix.length>=50){const m=ma(ix,50),up=ix[ix.length-1]>m;add(up,'Nifty MA50 च्या '+(up?'वर':'खाली'))}
   const withMa=a.filter(x=>x.ma50!=null);
+  const bpz=INT&&INT.pulse;
   if(withMa.length){const p=Math.round(withMa.filter(x=>x.last.c>x.ma50).length/withMa.length*100);add(p>=50,'MA50 च्या वर '+p+'% स्टॉक्स')}
+  if(bpz)add(bpz.now>=50&&!bpz.falling&&!bpz.div,tx('ब्रेड्थ '+Math.round(bpz.now)+'% '+(bpz.rising?'(सुधारतेय)':bpz.falling?'(कमजोर)':'(स्थिर)'),'Breadth '+Math.round(bpz.now)+'% '+(bpz.rising?'(improving)':bpz.falling?'(weakening)':'(steady)')));
   if(vx.length){const v=vx[vx.length-1],v5=vx.length>5?vx[vx.length-6]:v,calm=v<18,fall=v<=v5;add(calm||fall,'VIX '+v.toFixed(1)+(calm?' (शांत)':fall?' (उतरतोय)':' (वाढतोय)'))}
   const tot=items.length;
   if(!tot)return{light:'n',mult:1,items,pts:0,tot:0,txt:'डेटा कमी'};
@@ -693,13 +816,14 @@ function marketState(a){
 
 /* ग्रेड आणि मार्केटनुसार क्वांटिटी, रिझल्ट इशारा, रिपोर्टसाठी नोंद */
 function finishSignals(a){
-  MK=marketState(a);
+  buildIntel(a);MK=marketState(a);
   const st=S.settings,mm=st.mktFilter?MK.mult:1;
   a.forEach(x=>{
     const g=x.sig;if(!g)return;
+    intelAdjust(x,g);
     const gm=g.grade==='A'?1:g.grade==='B'?0.5:0;
     g.mult=gm*mm;
-    let q=Math.floor(st.capital*st.riskPct/100*g.mult/g.risk);
+    let q=Math.floor(st.capital*st.riskPct/100*g.mult*(g.vf||1)/g.risk);
     g.qty=Math.max(0,Math.min(q,Math.floor(st.capital/g.entry)));
     const ev=R.events&&R.events[x.sym];
     if(ev){
@@ -743,12 +867,13 @@ function sigQtyTxt(g){
 function sigLv(g){return `<div class="lv"><div><span>एंट्री</span><b class="num">${f2(g.entry)}</b></div><div><span>SL</span><b class="num dn">${f2(g.sl)}</b></div><div><span>टार्गेट</span><b class="num up">${f2(g.tgt)}</b></div><div><span>R:R</span><b class="num">1:${g.rr.toFixed(1)}</b></div></div>`}
 function sigCard(x){
   const g=x.sig,nm=(R.meta[x.sym]&&R.meta[x.sym].n)||x.sector;
-  return `<div class="sg" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)"><div class="top"><div><span class="sym">${esc(x.sym)}</span><span class="gr g${g.grade}">${g.grade}</span><div class="nm">${esc(nm)}</div></div><div class="rr"><div class="num px">${f2(x.last.c)}</div>${chp(x.chg)}</div></div>${sigLv(g)}<div class="mut">${esc(sigQtyTxt(g))} · ${esc(g.why.join(' · '))}${g.warn.length?'<br><span class="y">⚠ '+esc(g.warn.join(' · '))+'</span>':''}</div>${dnaLine(x)}</div>`;
+  return `<div class="sg" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)"><div class="top"><div><span class="sym">${esc(x.sym)}</span><span class="gr g${g.grade}">${g.grade}</span><div class="nm">${esc(nm)}</div></div><div class="rr"><div class="num px">${f2(x.last.c)}</div>${chp(x.chg)}</div></div>${sigLv(g)}<div class="mut">${esc(sigQtyTxt(g))} · ${esc(g.why.join(' · '))}${g.warn.length?'<br><span class="y">⚠ '+esc(g.warn.join(' · '))+'</span>':''}</div>${dnaLine(x)}${intelChips(x)}</div>`;
 }
 function sigDetail(x){
   const g=x.sig;
   let h=sigLv(g)+`<div class="mut">${esc(sigQtyTxt(g))} · ग्रेड ${g.grade} (स्कोअर ${g.score})${x.rs!=null?' · Nifty पेक्षा '+(x.rs>=0?'+':'')+x.rs.toFixed(1)+'%':''}${x.quiet!=null?' · शांतता '+x.quiet.toFixed(2):''}</div>`;
   if(g.warn.length)h+=`<div class="y">⚠ ${esc(g.warn.join(' · '))}</div>`;
+  h+=intelBox(x);
   h+=dnaBox(x);
   h+=`<div><button class="sm" data-s="${esc(x.sym)}" onclick="shareSig(this.dataset.s)">WhatsApp शेअर</button></div>`;
   return h;
@@ -833,7 +958,12 @@ function scanStock(sym,s,out){
     const vh=va>0&&v[i]/va>=1.5?1:0;
     let ma=0;for(let j=i-49;j<=i;j++)ma+=c[j];ma/=50;
     const r=simTrade(c,h,l,i,lvl);
-    out.push({s:sym,i,d:s.d[i],t:tier,vh,ma:c[i]>ma?1:0,res:r.res,day:r.day,R:r.R,r5:r.r5,r10:r.r10});
+    let m20=0;for(let j=i-19;j<=i;j++)m20+=c[j];m20/=20;
+    const rg=j=>(h[j]-l[j])/c[j];let qa=0,qb=0;for(let j=i-10;j<i;j++)qa+=rg(j);for(let j=i-60;j<i-10;j++)qb+=rg(j);qa/=10;qb/=50;
+    const rngi=h[i]-l[i];
+    let fk=0;for(let j=i+1;j<=Math.min(i+3,n-1);j++)if(c[j]<lvl){fk=1;break}
+    const bb=baseAt(c,h,l,v,i-1);
+    out.push({s:sym,i,d:s.d[i],t:tier,vh,ma:c[i]>ma?1:0,m20:c[i]>m20?1:0,sd:rngi>0&&c[i]>c[i-1]&&(c[i]-l[i])/rngi>=0.7?1:0,q:qb>0&&qa/qb<0.75?1:0,ex:(c[i]/lvl-1)*100>6?1:0,uw:rngi>0&&(h[i]-c[i])/rngi>=0.45?1:0,fk,bp:bb&&c[i]>bb.pivot&&c[i-1]<=bb.pivot*1.005?1:0,res:r.res,day:r.day,R:r.R,r5:r.r5,r10:r.r10});
     lastEv=i;
   }
 }
@@ -847,7 +977,7 @@ function scanHist(){
       while(i<syms.length&&Date.now()-t0<25){scanStock(syms[i],H.st[syms[i]],ev);i++}
       H.prog=Math.round(i/Math.max(1,syms.length)*100);
       if(i<syms.length)setTimeout(step,0);
-      else{H.ev=ev;H.agg=buildAgg(ev);resolve(ev);histDone()}
+      else{H.ev=ev;H.agg=buildAgg(ev);learnBuild();AC=null;resolve(ev);histDone()}
     };
     step();
   });
@@ -856,7 +986,7 @@ function scanHist(){
 function aggOf(l){
   const n=l.length;if(!n)return null;
   const sum=f=>l.reduce((s,e)=>s+f(e),0);
-  return{n,T:sum(e=>e.res==='T')/n*100,S:sum(e=>e.res==='S')/n*100,N:sum(e=>e.res==='N')/n*100,R:sum(e=>e.R)/n,r5:sum(e=>e.r5)/n,r10:sum(e=>e.r10)/n,w5:sum(e=>e.r5>0)/n*100,w10:sum(e=>e.r10>0)/n*100};
+  return{n,T:sum(e=>e.res==='T')/n*100,S:sum(e=>e.res==='S')/n*100,N:sum(e=>e.res==='N')/n*100,R:sum(e=>e.R)/n,r5:sum(e=>e.r5)/n,r10:sum(e=>e.r10)/n,w5:sum(e=>e.r5>0)/n*100,w10:sum(e=>e.r10>0)/n*100,F:sum(e=>e.fk?1:0)/n*100};
 }
 function buildAgg(ev){
   const g={};const put=(k,e)=>(g[k]=g[k]||[]).push(e);
@@ -935,7 +1065,7 @@ function vRep(){
     if(v1&&v0)h+=`<div class="mut" style="margin-top:4px">व्हॉल्यूमचा फरक (3M हाय): व्हॉल्यूमसह 10 दिवसांत ${sg1(v1.r10)}, व्हॉल्यूम शिवाय ${sg1(v0.r10)}.</div>`;
     h+=`<div class="mut" style="margin-top:6px">हा इतिहास आहे. चार्जेस आणि स्लिपेज धरलेले नाहीत.</div>`;
   }
-  return h+'</div>';
+  return h+'</div>'+learnCard();
 }
 
 /* ---------- टाइम मशीन गेम ---------- */
@@ -1081,6 +1211,7 @@ function vDash(){
   if(cooldown())h+=`<div class="warn">⚠ सलग 2 तोटे झाले आहेत. आज नवा ट्रेड घेऊ नकोस, आधी जर्नल बघ आणि शांत हो.</div>`;
   if(+today().slice(8,10)<=3)h+=`<div class="warn" style="color:var(--acc2);border-color:var(--acc2);background:rgba(106,168,255,.1)">📅 नवा महिना सुरू झाला: मंथली पिव्होट लेव्हल्स आपोआप नव्या महिन्याचे झाले आहेत.</div>`;
   h+=lightCard();
+  h+=pulseCard();
   /* ब्रेकआउट रडार */
   const cnt={};Object.keys(TN).forEach(k=>cnt[k]=a.filter(x=>x.T[k]&&x.T[k].st==='close').length);
   const mxc=Math.max(1,...Object.values(cnt));
@@ -1094,6 +1225,7 @@ function vDash(){
   /* सेक्टर नक्कल */
   const sy=sympathy(a);
   if(sy.length)h+=`<div class="sec"><h2>सेक्टर नक्कल: पुढचे उमेदवार</h2><span class="mut">लीडर पळाला, हे मागे</span></div>`+sy.map(s=>`<div class="p"><b>${esc(s.sec)}</b><div class="mut">लीडर: ${s.lead.slice(0,4).map(x=>esc(x.sym)).join(', ')}</div>${s.lag.map(x=>`<div class="li" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)" style="padding:8px 0"><div class="l sym" style="font-size:13px">${esc(x.sym)}</div><span class="mut">3M हायला ${Math.abs(x.T.Q.dist).toFixed(1)}% बाकी</span>${chp(x.chg)}</div>`).join('')}</div>`).join('');
+  h+=rotCard()+baseCard(a);
   /* पिव्होटच्या जवळ */
   const pn=pivNear(a);
   if(pn.length)h+=`<div class="sec"><h2>मंथली पिव्होटच्या जवळ</h2><span class="mut">लेव्हलच्या 1.2% आत</span></div><div class="p" style="padding:4px 14px">${pn.map(o=>`<div class="li" data-s="${esc(o.x.sym)}" onclick="goStock(this.dataset.s)"><div class="l"><div class="sym">${esc(o.x.sym)}</div><div class="nm">${o.b.k} ${f2(o.b.v)}</div></div><div class="rr"><div class="num px">${f2(o.x.last.c)}</div><span class="mut">${o.b.d>=0?'लेव्हल '+o.b.d.toFixed(1)+'% वर':'लेव्हलच्या '+Math.abs(o.b.d).toFixed(1)+'% वर क्लोज'}</span></div></div>`).join('')}</div>`;
@@ -1175,6 +1307,7 @@ function vPort(){
     open.forEach(t=>{const c=curP(t);inv+=t.entry*t.qty;val+=c*t.qty;risk+=Math.max(0,t.entry-t.sl)*t.qty;const s=secOf(t.sym);sec[s]=(sec[s]||0)+1});
     const pnl=val-inv,heat=risk/S.settings.capital*100,mxs=Math.max(...Object.values(sec));
     h+=`<div class="p"><div class="mut">एकूण ओपन नफा/तोटा</div><div class="top"><b class="num ${pnl>=0?'up':'dn'}" style="font-size:26px;letter-spacing:-.03em">${inr(pnl)}</b>${chp(pnl/inv*100)}</div><div class="mut">गुंतवणूक ${inr(inv)} · सगळे SL हिट झाले तर कमाल तोटा ${inr(-risk)} (भांडवलाचा ${heat.toFixed(1)}%)</div>${open.length>=5?'<div class="warn">⚠ 5+ ओपन ट्रेड आहेत. नवे घेताना काळजी घे.</div>':''}${mxs>=3?'<div class="warn">⚠ एकाच सेक्टरचे 3+ ट्रेड आहेत.</div>':''}</div>`;
+    h+=portIntel(open);
     h+=open.map(t=>{
       const c=curP(t),p=(c-t.entry)*t.qty,held=tdBetween(t.date,today()),left=t.plan-held;
       let b='';
@@ -1187,12 +1320,13 @@ function vPort(){
 <div class="mut">एंट्री ${f2(t.entry)} × ${t.qty} · आत्ताचा भाव ${f2(c)}</div><div class="mut">SL ${f2(t.sl)} · टार्गेट ${t.tgt?f2(t.tgt):'-'} · ${esc(t.setup||'')}</div>
 <div style="margin-top:4px">दिवस ${held}/${t.plan} · ${left>0?'आणखी '+left+' दिवस (एक्झिट '+addTD(t.date,t.plan)+')':'<b class="y">एक्झिटची वेळ झाली</b>'}</div>
 ${ts?`<div class="up" style="margin-top:4px">🔒 SL ${f2(ts.v)} वर सरकव: ${esc(ts.why)} <button class="sm" data-id="${t.id}" onclick="applyTrail(this.dataset.id)">लागू करा</button></div>`:''}
+${manageHTML(t)}
 ${evd!=null&&evd>=0&&evd<=Math.max(14,t.plan*2)?`<div class="y" style="margin-top:4px">📅 रिझल्ट ${ev} (${evd} दिवसांत). होल्डमध्ये धोका!</div>`:''}
 <div><button class="sm" data-id="${t.id}" onclick="setPrice(this.dataset.id)">भाव बदला</button><button class="sm" data-id="${t.id}" onclick="setSL(this.dataset.id)">SL बदला</button><button class="sm" data-id="${t.id}" onclick="closeTrade(this.dataset.id)">बंद करा</button><button class="sm" data-id="${t.id}" onclick="delTrade(this.dataset.id)">डिलीट</button></div></div>`;
     }).join('');
     return h;
   }
-  h+=weekReport(cl);
+  h+=weekReport(cl);h+=mistakeCard(cl);
   const js=jstats(cl);
   if(!js)return h+'<div class="p empty"><b>अजून बंद ट्रेड नाही</b>ट्रेड बंद केल्यावर इथे जर्नल आणि आकडेवारी दिसेल.</div>';
   h+=`<div class="p"><table><tr><td>एकूण ट्रेड्स</td><td class="num">${js.n}</td></tr><tr><td>विन रेट</td><td class="num"><b>${js.wr.toFixed(0)}%</b> (${js.wins}/${js.n})</td></tr><tr><td>सरासरी नफा / तोटा</td><td class="num"><span class="g">${inr(js.avgW)}</span> / <span class="r">${inr(js.avgL)}</span></td></tr><tr><td>Profit factor</td><td class="num">${js.pf===Infinity?'∞':js.pf.toFixed(2)}</td></tr><tr><td>सरासरी होल्ड</td><td class="num">${js.hold.toFixed(1)} दिवस</td></tr><tr><td>एकूण नेट (चार्जेस नंतर)</td><td class="num"><b class="${js.net>=0?'g':'r'}">${inr(js.net)}</b></td></tr></table>
@@ -1239,6 +1373,7 @@ function planGuard(){
   const same=open.filter(t=>secOf(t.sym)===sec).length;
   if(sec&&same>=2)w.push(`या सेक्टरचे (${sec}) ${same} ट्रेड आधीच ओपन आहेत. एकाच सेक्टरवर जास्त भार नको.`);
   if(open.length>=5)w.push('आधीच '+open.length+' ट्रेड ओपन आहेत.');
+  corrWarn(PL.sym,open).forEach(m=>w.push(m));
   if(MK&&MK.light==='r'&&S.settings.mktFilter)w.push('मार्केट लाईट लाल आहे: नवे ट्रेड टाळणं चांगलं.');
   const ev=R.events&&R.events[PL.sym];
   if(ev){const dd=Math.round((D(ev)-D(today()))/864e5);if(dd>=0&&dd<=Math.max(14,(+PL.days)*2))w.push('रिझल्ट '+ev+' ('+dd+' दिवसांत). होल्डमध्ये धोका!')}
@@ -1304,9 +1439,311 @@ function vSim(){
 
 /* ---------- सेटिंग्जमधले अतिरिक्त भाग ---------- */
 function vDataExtra(){
-  return `<div class="p"><b>मराठी कोच (AI)</b><div class="mut">कोच वापरायला Claude API की लागते. ती फक्त या फोनमध्ये साठते आणि प्रत्येक प्रश्नाला थोडे पैसे लागतात. नसेल तर कोच सोडून बाकी सगळं चालतं.</div><label style="margin-top:8px">API की<input type="password" value="${esc(S.coachKey||'')}" placeholder="sk-ant-..." onchange="S.coachKey=this.value.trim();save();toast('की साठवली')"></label></div>
+  return `<div class="p"><b>${tx('भाषा','Language')} / Language</b><div class="grid2"><button class="btn ${S.lang!=='en'?'':'sec2'}" onclick="setLang('mr')">मराठी</button><button class="btn ${S.lang==='en'?'':'sec2'}" onclick="setLang('en')">English</button></div></div>
+<div class="p"><b>मराठी कोच (AI)</b><div class="mut">कोच वापरायला Claude API की लागते. ती फक्त या फोनमध्ये साठते आणि प्रत्येक प्रश्नाला थोडे पैसे लागतात. नसेल तर कोच सोडून बाकी सगळं चालतं.</div><label style="margin-top:8px">API की<input type="password" value="${esc(S.coachKey||'')}" placeholder="sk-ant-..." onchange="S.coachKey=this.value.trim();save();toast('की साठवली')"></label></div>
 <div class="p"><b>सिग्नल रिपोर्ट आणि वॉचलिस्ट</b><div class="mut">नोंदवलेले सिग्नल्स: ${(S.sigLog||[]).length} · वॉचलिस्ट: ${(S.watch||[]).length} स्टॉक्स · टाइम मशीन स्कोअर: ${(S.game||{w:0}).w}/${(S.game||{p:0}).p}</div></div>
 <div class="p"><b>टेलिग्राम अलर्ट (GitHub वर)</b><div class="mut">नवा A ग्रेड सिग्नल आला किंवा वॉचलिस्टमधला स्टॉक हायच्या दारात आला की फोनवर टेलिग्राम मेसेज येतो. सेटअप README_SETUP.txt मध्ये आहे. वॉचलिस्टमधली यादी डॅशबोर्डवरून "यादी कॉपी" करून GitHub मधल्या hunt.txt मध्ये टाक.</div></div>`;
+}
+
+</script>
+<script>
+/* ===== इंटेल: शिकलेले वजन, बेस पॅटर्न, फेक ब्रेकआउट, मार्केट नस, सेक्टर रोटेशन, ATR, ट्रेड व्यवस्थापन, चुकांचे पॅटर्न ===== */
+
+/* ---------- सहाय्यक ---------- */
+const WD_MR=['रवि','सोम','मंगळ','बुध','गुरु','शुक्र','शनि'],WD_EN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+let INT={pulse:null,rot:[],rotBy:{}};
+let LRN=null;
+const LRN_F=[
+  ['vh','व्हॉल्यूम 1.5x+','Volume 1.5x+',2],
+  ['ma','MA50 वर','Above MA50',1],
+  ['m20','MA20 वर','Above MA20',1],
+  ['sd','स्ट्राँग ग्रीन कॅन्डल','Strong green candle',1],
+  ['q','शांतता नंतर स्फोट','Burst after calm',2],
+  ['ex','हायपासून 6%+ वर (उशीर)','6%+ above the high (late)',-2],
+  ['bp','बेस पॅटर्नमधून ब्रेकआउट','Breakout from a base',0]
+];
+const BASE_N={VCP:['VCP (आक्रसणारी रेंज)','VCP (tightening range)'],CUP:['कप आणि हँडल','Cup and handle'],FLAT:['फ्लॅट बेस','Flat base'],DARVAS:['डार्वास बॉक्स','Darvas box']};
+const baseName=t=>tx(BASE_N[t][0],BASE_N[t][1]);
+
+/* ---------- ATR ---------- */
+function atrOf(c){
+  const n=c.length;if(n<16)return null;
+  let s=0;
+  for(let i=n-14;i<n;i++){const p=c[i-1].c;s+=Math.max(c[i].h-c[i].l,Math.abs(c[i].h-p),Math.abs(c[i].l-p))}
+  return s/14;
+}
+
+/* ---------- बेस पॅटर्न (VCP, कप-हँडल, फ्लॅट बेस, डार्वास) ---------- */
+function baseAt(c,h,l,v,i){
+  if(i<70||i>=c.length)return null;
+  const px=c[i];
+  const hi=(a,b)=>{let m=-Infinity;for(let j=a;j<=b;j++)if(h[j]>m)m=h[j];return m};
+  const lo=(a,b)=>{let m=Infinity;for(let j=a;j<=b;j++)if(l[j]<m)m=l[j];return m};
+  let ma50=0;for(let j=i-49;j<=i;j++)ma50+=c[j];ma50/=50;
+  if(px<ma50*0.97)return null;
+  /* VCP: 3 आक्रसणाऱ्या रेंज, व्हॉल्यूम कमी होतो */
+  const seg=(a,b)=>(hi(a,b)-lo(a,b))/c[b];
+  const s1=seg(i-44,i-30),s2=seg(i-29,i-15),s3=seg(i-14,i),p40=hi(i-39,i);
+  let va=0,vb=0;for(let j=i-44;j<=i-30;j++)va+=v[j];for(let j=i-14;j<=i;j++)vb+=v[j];
+  if(s1>s2*1.05&&s2>s3*1.05&&s3<=0.6*s1&&s3<0.12&&px>=p40*0.95&&vb<=va*1.05)return{type:'VCP',pivot:p40};
+  /* कप आणि हँडल */
+  if(i>=125){
+    let p=i-119,mx=-Infinity;for(let j=i-119;j<=i-10;j++)if(h[j]>mx){mx=h[j];p=j}
+    if(i-p>=30){
+      let t=p+1,mn=Infinity;for(let j=p+1;j<=i;j++)if(l[j]<mn){mn=l[j];t=j}
+      const depth=(mx-mn)/mx,hh=hi(i-9,i),hl=lo(i-9,i);
+      if(depth>=0.12&&depth<=0.4&&t-p>=10&&i-t>=10&&px>=mn+0.75*(mx-mn)&&(hh-hl)/px<=0.08&&hh<=mx*1.02)return{type:'CUP',pivot:Math.max(mx,hh)};
+    }
+  }
+  /* फ्लॅट बेस: आधी चढाई, मग घट्ट रेंज */
+  const t25=hi(i-24,i),b25=lo(i-24,i);
+  if((t25-b25)/t25<=0.12&&px>=t25*0.97&&c[i-25]/c[i-65]>=1.15)return{type:'FLAT',pivot:t25};
+  /* डार्वास बॉक्स: वर आणि खाली दोन वेळा टेकलेला */
+  const top=hi(i-17,i),bot=lo(i-17,i);
+  let tc=0,bc=0;for(let j=i-17;j<=i;j++){if(h[j]>=top*0.995)tc++;if(l[j]<=bot*1.005)bc++}
+  if(tc>=2&&bc>=2&&(top-bot)/top<=0.10&&px>=top*0.97)return{type:'DARVAS',pivot:top};
+  return null;
+}
+function liveBase(x){
+  const cs=x.candles.slice(-130),n=cs.length;if(n<75)return null;
+  const c=cs.map(k=>k.c),h=cs.map(k=>k.h),l=cs.map(k=>k.l),v=cs.map(k=>k.v),last=c[n-1];
+  const b1=baseAt(c,h,l,v,n-2);
+  if(b1&&last>b1.pivot&&c[n-2]<=b1.pivot*1.005)return{type:b1.type,pivot:b1.pivot,state:'broke',dist:(last/b1.pivot-1)*100};
+  const b0=baseAt(c,h,l,v,n-1);
+  if(b0&&last<=b0.pivot&&last>=b0.pivot*0.95)return{type:b0.type,pivot:b0.pivot,state:'ready',dist:(b0.pivot/last-1)*100};
+  return null;
+}
+
+/* ---------- मार्केट नस + सेक्टर रोटेशन ---------- */
+function buildIntel(a){
+  const I={pulse:null,rot:[],rotBy:{}};
+  const byD={};
+  a.forEach(x=>{
+    const c=x.candles,n=c.length;if(n<60)return;
+    const pre=new Array(n+1);pre[0]=0;for(let i=0;i<n;i++)pre[i+1]=pre[i]+c[i].c;
+    for(let k=Math.max(50,n-30);k<n;k++){
+      const ma=(pre[k+1]-pre[k+1-50])/50;
+      const o=byD[c[k].d]||(byD[c[k].d]={t:0,a:0,nh:0,nl:0});
+      o.t++;if(c[k].c>ma)o.a++;
+      let hh=-Infinity,ll=Infinity;
+      for(let j=k-20;j<k;j++){if(c[j].h>hh)hh=c[j].h;if(c[j].l<ll)ll=c[j].l}
+      if(c[k].c>hh)o.nh++;if(c[k].c<ll)o.nl++;
+    }
+  });
+  const ds=Object.keys(byD).sort().filter(d=>byD[d].t>=Math.max(10,a.length*0.5));
+  if(ds.length>=8){
+    const ser=ds.map(d=>byD[d].a/byD[d].t*100),L=ser.length;
+    const now=ser[L-1],p5=ser[Math.max(0,L-6)],ld=byD[ds[L-1]];
+    const ix=(R.idx&&R.idx.NIFTY&&R.idx.NIFTY.c?R.idx.NIFTY.c:[]).filter(q=>q!=null);
+    let nearHigh=false;
+    if(ix.length>=21){const m=Math.max(...ix.slice(-21,-1));nearHigh=ix[ix.length-1]>=m*0.99}
+    I.pulse={ser,now,p5,rising:now>p5+2,falling:now<p5-2,nh:ld.nh,nl:ld.nl,nearHigh,div:nearHigh&&now<p5-3};
+  }
+  const g={};a.forEach(x=>{if(x.candles.length>=30)(g[x.sector]=g[x.sector]||[]).push(x)});
+  Object.entries(g).forEach(([sec,arr])=>{
+    if(arr.length<4)return;
+    const f=off=>{let s=0;arr.forEach(x=>{const c=x.candles,n=c.length;s+=(c[n-1-off].c/c[n-21-off].c-1)*100});return s/arr.length};
+    const x0=arr[0].candles;
+    const nf=off=>{const n=x0.length,a1=niftyOn(x0[n-1-off].d),a0=niftyOn(x0[n-21-off].d);return a1&&a0?(a1/a0-1)*100:0};
+    const rs=f(0)-nf(0),rs5=f(5)-nf(5),mom=rs-rs5;
+    const q=rs>=0&&mom>=0?'L':rs<0&&mom>=0?'I':rs>=0?'W':'G';
+    I.rot.push({sec,rs,mom,q,n:arr.length});
+  });
+  I.rot.sort((p,q)=>p.rs<q.rs?1:-1);I.rot.forEach(r=>I.rotBy[r.sec]=r);
+  a.forEach(x=>{x.base=liveBase(x)});
+  INT=I;
+}
+const QN={L:['लीडिंग','Leading','up'],I:['सुधारत','Improving','y'],W:['कमजोर होत','Weakening','y'],G:['मागे','Lagging','dn']};
+
+/* ---------- शिकलेले वजन ---------- */
+function learnBuild(){
+  if(!H.ev||!H.ev.length){LRN=null;return}
+  const out=[],m=a=>a.reduce((s,e)=>s+e.R,0)/a.length,fr=a=>a.reduce((s,e)=>s+(e.fk?1:0),0)/a.length*100;
+  const vr=a=>{const mu=m(a);return a.reduce((s,e)=>s+(e.R-mu)*(e.R-mu),0)/Math.max(1,a.length-1)};
+  LRN_F.forEach(([k,mr,en,def])=>{
+    const w=H.ev.filter(e=>e[k]),o=H.ev.filter(e=>!e[k]);
+    if(w.length<25||o.length<25){out.push({k,mr,en,def,pts:def,n:w.length,ok:false});return}
+    const edge=m(w)-m(o),se=Math.sqrt(vr(w)/w.length+vr(o)/o.length),sig=Math.abs(edge)>1.5*se;
+    /* पुरेसा पुरावा नसेल तर मूळ गुण तसेच ठेवतो */
+    let pts=def;
+    if(sig){const mn=Math.min(w.length,o.length);pts=Math.round(edge*(mn/(mn+40))*6);pts=Math.max(-3,Math.min(3,pts))}
+    out.push({k,mr,en,def,pts,n:w.length,ok:true,sig,rw:m(w),ro:m(o),fw:fr(w),fo:fr(o)});
+  });
+  LRN={f:out,n:H.ev.length,fk:fr(H.ev)};
+}
+function learnAdj(x,g){
+  if(!LRN||!S.settings.learn)return{adj:0,tags:[]};
+  const lv=x.T[g.brk]?x.T[g.brk].level:null,ext=lv?(x.last.c/lv-1)*100:0;
+  const fl={vh:x.vr!=null&&x.vr>=1.5,ma:x.ma50!=null&&x.last.c>x.ma50,m20:x.ma20!=null&&x.last.c>x.ma20,sd:x.strongDay,q:x.quiet!=null&&x.quiet<0.75,ex:ext>6,bp:!!(x.base&&x.base.state==='broke')};
+  let adj=0;const tags=[];
+  LRN.f.forEach(f=>{if(!f.ok||!fl[f.k])return;const d=f.pts-f.def;if(d){adj+=d;tags.push((d>0?'+':'')+d+' '+tx(f.mr,f.en))}});
+  return{adj:Math.max(-3,Math.min(3,adj)),tags};
+}
+
+/* ---------- सिग्नलवर इंटेल गुण (finishSignals मधून) ---------- */
+function intelAdjust(x,g){
+  g.score0=g.score;let adj=0;
+  const r=INT.rotBy&&INT.rotBy[x.sector];
+  if(r){
+    if(r.q==='L'){adj+=1;g.why.push(tx('सेक्टर लीडिंग','sector leading'))}
+    else if(r.q==='G'){adj-=1;g.warn.push(tx('सेक्टर मागे पडलेला','sector lagging'))}
+  }
+  if(x.base&&x.base.state==='broke'){adj+=1;g.why.push(tx(baseName(x.base.type)+' मधून ब्रेकआउट',baseName(x.base.type)+' breakout'))}
+  const la=learnAdj(x,g);
+  if(la.adj){adj+=la.adj;g.why.push('🧠 '+tx('अनुभवावरून ','learned ')+(la.adj>0?'+':'')+la.adj)}
+  g.learn=la.tags;
+  adj=Math.max(-4,Math.min(4,adj));
+  g.adj=adj;g.score+=adj;g.grade=g.score>=13?'A':g.score>=9?'B':'C';
+  const ap=x.atr?x.atr/x.last.c*100:null;
+  g.atrp=ap;g.vf=1;
+  if(ap!=null){
+    if(ap>2.5){g.vf=Math.max(0.5,2.5/ap);g.warn.push(tx('अस्थिर स्टॉक (ATR '+ap.toFixed(1)+'%): क्वांटिटी '+Math.round(g.vf*100)+'% वर','volatile stock (ATR '+ap.toFixed(1)+'%): quantity cut to '+Math.round(g.vf*100)+'%'))}
+    if(g.risk<0.8*x.atr)g.warn.push(tx('SL खूप जवळ (एका दिवसाच्या हालचालीपेक्षा कमी)','SL is very tight (less than one day\'s typical move)'));
+  }
+}
+
+/* ---------- फेक ब्रेकआउट जोखीम ---------- */
+function fakeRisk(x){
+  const g=x.sig;if(!g||!x.T[g.brk])return null;
+  let pts=0;const why=[];
+  const d=typeof dnaFor==='function'?dnaFor(x):null,rate=d&&d.a.F!=null?d.a.F:null;
+  if(rate!=null&&rate>=30){pts++;why.push(tx('इतिहासात असे '+rate.toFixed(0)+'% फसले','such setups failed '+rate.toFixed(0)+'% in history'))}
+  const L=x.last,rng=L.h-L.l,lvl=x.T[g.brk].level;
+  if(x.vr!=null&&x.vr<1.2){pts++;why.push(tx('व्हॉल्यूम कमी','low volume'))}
+  if(rng>0&&(L.h-L.c)/rng>=0.45){pts++;why.push(tx('वरची लांब सावली (विक्रेते आले)','long upper wick (sellers showed up)'))}
+  if((L.c/lvl-1)*100>4){pts++;why.push(tx('हायपासून आधीच 4%+ वर','already 4%+ above the high'))}
+  if(L.o>lvl*1.03){pts++;why.push(tx('गॅप-अप ओपनिंग (गॅप अनेकदा भरते)','gap-up open (gaps often fill)'))}
+  if(MK&&MK.light==='r'){pts++;why.push(tx('मार्केट लाल','market is red'))}
+  return{lv:pts>=3?'H':pts>=2?'M':'L',pts,why,rate,trig:L.h};
+}
+function fakeHTML(x){
+  const f=fakeRisk(x);if(!f)return '';
+  const nm={L:tx('कमी','Low'),M:tx('मध्यम','Medium'),H:tx('जास्त','High')}[f.lv],cl={L:'up',M:'y',H:'dn'}[f.lv];
+  let h=`<div style="margin-top:6px">🪤 ${tx('फेक ब्रेकआउट जोखीम','Fake-breakout risk')}: <b class="${cl}">${nm}</b>${f.why.length?` <span class="mut">(${esc(f.why.join(', '))})</span>`:''}</div>`;
+  if(f.lv!=='L')h+=`<div class="mut">${tx('सुरक्षित मार्ग: आजच क्लोजवर नको, उद्या आजच्या हायच्या ('+f2(f.trig)+') वर भाव गेला तरच एंट्री घे.','Safer way: do not buy at today\'s close; enter tomorrow only if price trades above today\'s high ('+f2(f.trig)+').')}</div>`;
+  return h;
+}
+
+/* ---------- सिग्नल कार्डावरचा इंटेल ---------- */
+function intelChips(x){
+  let h='';
+  if(x.base)h+=`<span class="chip" style="margin:4px 4px 0 0;cursor:default">${x.base.state==='broke'?'🚀':'🧱'} ${esc(baseName(x.base.type))}</span>`;
+  const f=x.sig?fakeRisk(x):null;
+  if(f&&f.lv!=='L')h+=`<span class="chip" style="margin:4px 4px 0 0;cursor:default">🪤 ${f.lv==='H'?tx('फेक जोखीम जास्त','High fake risk'):tx('फेक जोखीम मध्यम','Medium fake risk')}</span>`;
+  return h?`<div>${h}</div>`:'';
+}
+function intelBox(x){
+  const g=x.sig;if(!g)return '';
+  let h=`<div class="p" style="margin:8px 0 0;background:var(--s2)"><b>🧠 ${tx('स्मार्ट विश्लेषण','Smart analysis')}</b>`;
+  h+=`<div class="mut">${tx('मूळ स्कोअर','Base score')} ${g.score0}${g.adj?' → '+tx('इंटेल बदल ','intel change ')+(g.adj>0?'+':'')+g.adj+' = '+g.score:''} · ${tx('ग्रेड','grade')} ${g.grade}</div>`;
+  if(g.learn&&g.learn.length)h+=`<div class="mut">${tx('अनुभवावरून शिकलेला बदल','Learned from history')}: ${esc(g.learn.join(' · '))}</div>`;
+  if(g.atrp!=null)h+=`<div style="margin-top:4px">📏 ATR ${g.atrp.toFixed(1)}% ${g.vf<1?'· <b class="y">'+tx('अस्थिर: क्वांटिटी '+Math.round(g.vf*100)+'%','volatile: quantity '+Math.round(g.vf*100)+'%')+'</b>':'· '+tx('सामान्य अस्थिरता','normal volatility')} · ${tx('एका दिवसाची सामान्य हालचाल','typical daily move')} ₹${f2(x.atr)}</div>`;
+  if(x.base)h+=`<div style="margin-top:4px">${x.base.state==='broke'?'🚀':'🧱'} <b>${esc(baseName(x.base.type))}</b> · ${tx('पिव्होट','pivot')} ${f2(x.base.pivot)} · ${x.base.state==='broke'?tx('आज ब्रेकआउट झाला','broke out today'):tx('ब्रेकआउट आधी','before breakout')}</div>`;
+  const r=INT.rotBy&&INT.rotBy[x.sector];
+  if(r)h+=`<div style="margin-top:4px">🔄 ${tx('सेक्टर','Sector')}: ${esc(x.sector)} · <b class="${QN[r.q][2]}">${tx(QN[r.q][0],QN[r.q][1])}</b> <span class="mut">(RS ${r.rs>=0?'+':''}${r.rs.toFixed(1)}%)</span></div>`;
+  h+=fakeHTML(x);
+  return h+'</div>';
+}
+
+/* ---------- डॅशबोर्ड कार्ड्स ---------- */
+function pulseCard(){
+  const p=INT.pulse;if(!p)return '';
+  const v=p.div?tx('⚠ इंडेक्स वर पण आतून कमजोर (डायव्हर्जन्स): सावध राहा','⚠ Index is up but weak inside (divergence): be careful'):p.rising?tx('ब्रेड्थ सुधारतेय: जास्त स्टॉक्स MA50 वर येतायत','Breadth is improving: more stocks are moving above MA50'):p.falling?tx('ब्रेड्थ कमजोर होतेय: स्टॉक्स MA50 खाली जातायत','Breadth is weakening: stocks are slipping below MA50'):tx('ब्रेड्थ स्थिर आहे','Breadth is steady');
+  return `<div class="sec"><h2>${tx('बाजाराची नस (ब्रेड्थ)','Market pulse (breadth)')}</h2><span class="mut">${tx('मागचे '+p.ser.length+' दिवस','last '+p.ser.length+' days')}</span></div><div class="p"><div class="top"><span><b class="num">${p.now.toFixed(0)}%</b> ${tx('स्टॉक्स MA50 च्या वर','stocks above MA50')}</span><span class="mut">${tx('5 दिवसांपूर्वी','5 days ago')} ${p.p5.toFixed(0)}%</span></div>${spark(p.ser,300,56,true)}<div style="margin-top:6px"><b>${v}</b></div><div class="mut">${tx('नवे 20-दिवसांचे हाय','New 20-day highs')}: <b class="up">${p.nh}</b> · ${tx('नवे 20-दिवसांचे लो','New 20-day lows')}: <b class="dn">${p.nl}</b></div></div>`;
+}
+function rotCard(){
+  const r=INT.rot;if(!r||r.length<3)return '';
+  const mx=Math.max(1,...r.map(q=>Math.abs(q.rs)));
+  return `<div class="sec"><h2>${tx('सेक्टर रोटेशन','Sector rotation')}</h2><span class="mut">${tx('Nifty पेक्षा 20 दिवसांत','vs Nifty over 20 days')}</span></div><div class="p" style="padding:6px 14px">`+r.slice(0,10).map(q=>`<div class="li" data-s="${esc(q.sec)}" onclick="goSec(this.dataset.s)" style="padding:8px 0"><div class="l"><div class="sym" style="font-size:13px">${esc(q.sec)}</div><div class="mut"><b class="${QN[q.q][2]}">${tx(QN[q.q][0],QN[q.q][1])}</b> · ${q.n} ${tx('स्टॉक्स','stocks')} · ${tx('गती','momentum')} ${q.mom>=0?'▲':'▼'}</div></div><div class="rr" style="width:96px"><div class="num ${q.rs>=0?'up':'dn'}" style="font-weight:600">${q.rs>=0?'+':''}${q.rs.toFixed(1)}%</div><div class="tr" style="height:4px;background:var(--s2);border-radius:3px;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(Math.abs(q.rs)/mx*100)}%;background:var(--${q.rs>=0?'up':'dn'})"></i></div></div></div>`).join('')+`</div><div class="mut" style="margin:-4px 2px 8px">${tx('लीडिंग सेक्टरच्या सिग्नलला +1 गुण, मागे पडलेल्याला -1.','Signals in leading sectors get +1, lagging ones get -1.')}</div>`;
+}
+function baseCard(a){
+  const rd=a.filter(x=>x.base&&x.base.state==='ready'&&!x.sig).sort((p,q)=>p.base.dist-q.base.dist).slice(0,8);
+  if(!rd.length)return '';
+  return `<div class="sec"><h2>${tx('ब्रेकआउटपूर्वी: बेस तयार','Before breakout: bases ready')}</h2><span class="mut">${tx('VCP · कप-हँडल · फ्लॅट · डार्वास','VCP · cup-handle · flat · Darvas')}</span></div><div class="p" style="padding:4px 14px">`+rd.map(x=>`<div class="li" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)"><div class="l"><div class="sym">${esc(x.sym)}</div><div class="nm">🧱 ${esc(baseName(x.base.type))}</div></div><div class="rr"><div class="num px">${f2(x.last.c)}</div><span class="mut">${tx('पिव्होट','pivot')} ${f2(x.base.pivot)} (${x.base.dist.toFixed(1)}% ${tx('वर','above')})</span></div></div>`).join('')+'</div>';
+}
+
+/* ---------- पोर्टफोलिओ: जोखमीचं एकत्रित चित्र आणि ट्रेड व्यवस्थापन ---------- */
+function retsOf(sym,N){
+  const c=getC(sym);if(!c||c.length<N+2)return null;
+  const r=[];for(let i=c.length-N;i<c.length;i++)r.push(c[i][4]/c[i-1][4]-1);
+  return{r,last:c[c.length-1][0]};
+}
+function corr(a,b){
+  const x=retsOf(a,60),y=retsOf(b,60);if(!x||!y||x.last!==y.last)return null;
+  const n=x.r.length,mx=x.r.reduce((s,v)=>s+v,0)/n,my=y.r.reduce((s,v)=>s+v,0)/n;
+  let sxy=0,sx=0,sy=0;for(let i=0;i<n;i++){const p=x.r[i]-mx,q=y.r[i]-my;sxy+=p*q;sx+=p*p;sy+=q*q}
+  return sx>0&&sy>0?sxy/Math.sqrt(sx*sy):null;
+}
+function corrWarn(sym,open){
+  const out=[];if(!sym)return out;
+  open.forEach(t=>{if(t.sym===sym)return;const c=corr(sym,t.sym);if(c!=null&&c>=0.75)out.push(tx(sym+' आणि तुझा '+t.sym+' ट्रेड जवळजवळ सारखेच हलतात (साम्य '+Math.round(c*100)+'%). एकच धोका दुप्पट होतो.',sym+' and your '+t.sym+' trade move almost together ('+Math.round(c*100)+'% correlation). It doubles the same risk.'))});
+  return out;
+}
+function portIntel(open){
+  if(!open.length)return '';
+  let inv=0;const sec={};
+  open.forEach(t=>{const v=curP(t)*t.qty;inv+=v;const s=secOf(t.sym);sec[s]=(sec[s]||0)+v});
+  const cap=S.settings.capital||1,rows=Object.entries(sec).sort((p,q)=>q[1]-p[1]);
+  let h=`<div class="p"><b>🛡 ${tx('जोखमीचं एकत्रित चित्र','Portfolio risk map')}</b><div class="mut">${tx('भांडवलापैकी गुंतलेलं','Capital deployed')}: <b>${(inv/cap*100).toFixed(0)}%</b></div>`;
+  h+=rows.map(([s,v])=>{const pc=v/inv*100;return `<div class="meter"><span>${esc(s)}</span><b class="num ${pc>40?'y':''}">${pc.toFixed(0)}%</b><div class="tr"><i style="width:${Math.min(100,pc).toFixed(0)}%"></i></div></div>`}).join('');
+  if(rows.length&&rows[0][1]/inv>0.4&&open.length>=2)h+=`<div class="warn">⚠ ${tx(rows[0][0]+' मध्ये 40% पेक्षा जास्त पैसे आहेत. एका सेक्टरवर जास्त भार.','More than 40% of your money is in '+rows[0][0]+'. Too heavy on one sector.')}</div>`;
+  const pairs=[];
+  for(let i=0;i<open.length;i++)for(let j=i+1;j<open.length;j++){const c=corr(open[i].sym,open[j].sym);if(c!=null&&c>=0.8)pairs.push(open[i].sym+' + '+open[j].sym+' ('+Math.round(c*100)+'%)')}
+  if(pairs.length)h+=`<div class="warn">⚠ ${tx('हे ट्रेड एकत्र चालतात, खरं तर एकच मोठा ट्रेड: ','These trades move together, effectively one big trade: ')}${esc(pairs.join(', '))}</div>`;
+  return h+'</div>';
+}
+function manageHTML(t){
+  const c=curP(t),r0=t.entry-(t.sl0||t.sl);if(!(r0>0))return '';
+  const Rm=(c-t.entry)/r0,held=tdBetween(t.date,today());
+  let h='';
+  if(Rm>=1&&!t.part&&t.qty>=2)h+=`<div class="up" style="margin-top:4px">💰 ${tx('+1R झाला: अर्धे शेअर्स ('+Math.floor(t.qty/2)+') विकून नफा लॉक कर, उरलेल्यावर SL एंट्रीवर.','+1R reached: sell half ('+Math.floor(t.qty/2)+' shares) to lock profit, SL on the rest to entry.')} <button class="sm" data-id="${t.id}" onclick="partialClose(this.dataset.id)">${tx('अर्धे बंद करा','Close half')}</button></div>`;
+  if(held>=Math.max(3,Math.ceil(t.plan*0.6))&&Rm<0.5&&Rm>-0.7)h+=`<div class="y" style="margin-top:4px">⏱ ${tx('टाइम-स्टॉप: '+held+' दिवस झाले, भाव फारसा हललेला नाही ('+(Rm>=0?'+':'')+Rm.toFixed(1)+'R). पैसा अडकलाय, एक्झिट विचार कर.',held+' days in and price has barely moved ('+(Rm>=0?'+':'')+Rm.toFixed(1)+'R). Money is stuck; consider exiting.')}</div>`;
+  return h;
+}
+function partialClose(id){
+  const t=tr(id);if(!t||t.qty<2)return;
+  const half=Math.floor(t.qty/2),px=curP(t);
+  S.trades.push({id:Date.now(),sym:t.sym,entry:t.entry,qty:half,sl:t.sl,sl0:t.sl0,tgt:t.tgt,date:t.date,plan:t.plan,setup:t.setup,reason:t.reason,status:'closed',exit:px,exitDate:today(),net:(px-t.entry)*half-charges(t.entry,px,half),pct:(px/t.entry-1)*100,mistake:tx('अर्धा नफा बुक केला (+1R)','Booked half profit (+1R)'),grade:t.grade,light:t.light});
+  t.qty-=half;t.part=true;if(t.sl<t.entry)t.sl=r2(t.entry*1.001);
+  save();toast(tx('अर्धे शेअर्स विकले, SL एंट्रीवर','Half sold, SL moved to entry'));render();
+}
+function planGrade(){const x=PL.sym?A().find(a=>a.sym===PL.sym):null;return x&&x.sig?x.sig.grade:''}
+
+/* ---------- जर्नलमधले चुकांचे पॅटर्न ---------- */
+function grpStat(arr){const n=arr.length,w=arr.filter(t=>t.net>0).length;return{n,w,wr:n?w/n*100:0,net:arr.reduce((s,t)=>s+t.net,0)}}
+function mistakeCard(cl){
+  const hd=`<div class="p"><b>🔍 ${tx('तुझ्या चुकांचे पॅटर्न','Your mistake patterns')}</b>`;
+  if(cl.length<8)return hd+`<div class="mut">${tx('आणखी '+(8-cl.length)+' बंद ट्रेड झाले की ॲप तुझे पॅटर्न शोधेल (उदा. कुठल्या वारी हरतोस).','After '+(8-cl.length)+' more closed trades the app will find your patterns (e.g. which weekday you lose).')}</div></div>`;
+  const items=[];
+  const chk=(label,arr)=>{
+    if(arr.length<3||arr.length>=cl.length)return;
+    const g=grpStat(arr),rest=grpStat(cl.filter(t=>!arr.includes(t)));
+    if(rest.n<3)return;
+    if(g.wr<=rest.wr-25&&g.net<0)items.push({bad:1,label,g,rest});
+    else if(g.wr>=rest.wr+25&&g.net>0)items.push({bad:0,label,g,rest});
+  };
+  for(let d=1;d<=5;d++)chk(tx('वार: '+WD_MR[d]+' ला एंट्री','Entry on '+WD_EN[d]),cl.filter(t=>D(t.date).getUTCDay()===d));
+  [...new Set(cl.map(t=>t.setup||'इतर'))].forEach(s=>chk(tx('सेटअप: ','Setup: ')+s,cl.filter(t=>(t.setup||'इतर')===s)));
+  chk(tx('ठरलेल्या दिवसांनंतरही धरून ठेवलेले','Held beyond the planned days'),cl.filter(t=>tdBetween(t.date,t.exitDate)>(t.plan||10)+1));
+  chk(tx('तोटा ठरलेल्या रिस्कपेक्षा मोठा (SL न पाळलेले)','Loss bigger than planned risk (SL not honoured)'),cl.filter(t=>t.net<0&&t.sl0&&Math.abs(t.net)>(t.entry-t.sl0)*t.qty*1.5));
+  chk(tx('तोट्यानंतर लगेच घेतलेले ट्रेड (सूडाचा ट्रेड)','Trades right after a loss (revenge trades)'),cl.filter(t=>cl.some(p=>p!==t&&p.net<0&&p.exitDate&&p.exitDate<=t.date&&tdBetween(p.exitDate,t.date)<=1)));
+  chk(tx('C ग्रेड सिग्नलवर घेतलेले','Taken on grade C signals'),cl.filter(t=>t.grade==='C'));
+  chk(tx('मार्केट लाईट लाल असताना घेतलेले','Taken while market light was red'),cl.filter(t=>t.light==='r'));
+  if(!items.length)return hd+`<div class="mut">${tx('अजून कुठलाही स्पष्ट चुकीचा पॅटर्न सापडला नाही. शिस्त चांगली दिसते.','No clear mistake pattern found yet. Discipline looks good.')}</div></div>`;
+  items.sort((p,q)=>q.bad-p.bad);
+  return hd+items.slice(0,5).map(i=>`<div style="margin-top:8px">${i.bad?'🔴':'🟢'} <b>${esc(i.label)}</b><div class="mut">${i.g.n} ${tx('ट्रेड','trades')}: ${i.g.wr.toFixed(0)}% ${tx('विन','wins')}, ${tx('नेट','net')} ${inr(i.g.net)} · ${tx('बाकीचे','the rest')}: ${i.rest.wr.toFixed(0)}% ${tx('विन','wins')}</div></div>`).join('')+`<div class="mut" style="margin-top:8px">${tx('हे तुझ्या स्वतःच्या ट्रेड्सवरून काढलेलं आहे. कमी ट्रेड असतील तर योगायोग असू शकतो.','This comes from your own trades. With few trades it can be coincidence.')}</div></div>`;
+}
+
+/* ---------- रिपोर्ट कार्ड: ॲपने काय शिकलं ---------- */
+function learnCard(){
+  let h=`<div class="p"><b>🧠 ${tx('ॲपने इतिहासावरून काय शिकलं','What the app learned from history')}</b>`;
+  if(!LRN)return h+`<div class="mut">${tx('इतिहास डेटा तयार झाला की इथे दिसेल.','Appears once the history data is ready.')}</div></div>`;
+  h+=`<div class="mut">${tx('मागच्या 2 वर्षांतले '+LRN.n+' ब्रेकआउट तपासून कुठली गोष्ट खरंच फायदा देते ते मोजलं. त्यावरून स्कोअरचे गुण '+(S.settings.learn?'आपोआप बदलतात (कमाल ±3).':'बदलत नाहीत (सेटिंग्जमध्ये बंद आहे).'),'Checked '+LRN.n+' breakouts from the last 2 years to measure what really helps. Score points '+(S.settings.learn?'adjust automatically (max ±3).':'are not changed (turned off in Settings).'))}</div>`;
+  h+=`<table style="margin-top:6px"><tr><th>${tx('गोष्ट','Factor')}</th><th>${tx('संख्या','Count')}</th><th>${tx('सरासरी R (असल्यास / नसल्यास)','Avg R (with / without)')}</th><th>${tx('गुण','Pts')}</th></tr>`+LRN.f.map(f=>f.ok?`<tr><td>${tx(f.mr,f.en)}</td><td class="num">${f.n}</td><td class="num"><span class="${f.rw>=f.ro?'g':'r'}">${f.rw>=0?'+':''}${f.rw.toFixed(2)}</span> / ${f.ro>=0?'+':''}${f.ro.toFixed(2)}</td><td class="num">${f.sig?`${f.def>=0?'+':''}${f.def} → <b class="${f.pts>f.def?'g':f.pts<f.def?'r':''}">${f.pts>=0?'+':''}${f.pts}</b>`:`${f.def>=0?'+':''}${f.def} <span class="mut">(${tx('पुरावा कमी','weak evidence')})</span>`}</td></tr>`:`<tr><td>${tx(f.mr,f.en)}</td><td class="num">${f.n}</td><td class="mut" colspan="2">${tx('नमुने कमी','too few samples')}</td></tr>`).join('')+'</table>';
+  h+=`<div style="margin-top:8px">🪤 <b>${tx('फेक ब्रेकआउट','Fake breakouts')}</b>: ${tx('इतिहासात '+LRN.fk.toFixed(0)+'% ब्रेकआउट 3 दिवसांत परत लेव्हलखाली बंद झाले.',LRN.fk.toFixed(0)+'% of breakouts closed back below the level within 3 days.')}</div>`;
+  const vf=LRN.f.find(f=>f.k==='vh');
+  if(vf&&vf.ok)h+=`<div class="mut">${tx('व्हॉल्यूमसह फसण्याचा दर '+vf.fw.toFixed(0)+'%, व्हॉल्यूम शिवाय '+vf.fo.toFixed(0)+'%.','Failure rate with volume '+vf.fw.toFixed(0)+'%, without volume '+vf.fo.toFixed(0)+'%.')}</div>`;
+  return h+'</div>';
 }
 
 </script>
@@ -1316,24 +1753,39 @@ function vDataExtra(){
 /* ---------- आवाज ---------- */
 function speakBrief(){
   if(typeof window==='undefined'||!('speechSynthesis' in window)){toast('हा ब्राउझर आवाजाला सपोर्ट करत नाही');return}
-  const ss=window.speechSynthesis;
+  const ss=window.speechSynthesis,en=S.lang==='en';
   if(ss.speaking){ss.cancel();return}
   const a=A(),sg=a.filter(x=>x.sig&&x.sig.grade!=='C').sort((p,q)=>q.sig.score-p.sig.score).slice(0,3);
-  const lt={g:'हिरवा',y:'पिवळा',r:'लाल',n:'अनिश्चित'}[MK?MK.light:'n'];
-  let t=`नमस्कार. आजचा मार्केट लाईट ${lt} आहे. `;
-  if(MK&&MK.light==='r')t+='नवे ट्रेड टाळा. ';
-  if(!sg.length)t+='आज चांगला सिग्नल नाही.';
-  else{
-    t+=`आज ${sg.length} चांगले सिग्नल आहेत. `;
-    sg.forEach((x,i)=>{const g=x.sig;t+=`${i+1}. ${x.sym}, ग्रेड ${g.grade}. एंट्री ${Math.round(g.entry)}, स्टॉपलॉस ${Math.round(g.sl)}, टार्गेट ${Math.round(g.tgt)}. `});
+  const k=MK?MK.light:'n';
+  let t;
+  if(en){
+    t=`Hello. Today's market light is ${{g:'green',y:'yellow',r:'red',n:'uncertain'}[k]}. `;
+    if(MK&&MK.light==='r')t+='Avoid new trades. ';
+    if(!sg.length)t+='There is no good signal today.';
+    else{
+      t+=`There are ${sg.length} good signals today. `;
+      sg.forEach((x,i)=>{const g=x.sig;t+=`${i+1}. ${x.sym}, grade ${g.grade}. Entry ${Math.round(g.entry)}, stop loss ${Math.round(g.sl)}, target ${Math.round(g.tgt)}. `});
+    }
+    const open=S.trades.filter(q=>q.status==='open');
+    if(open.length)t+=`You have ${open.length} open trades.`;
+    t+=' This is for study only, not investment advice.';
+  }else{
+    const lt={g:'हिरवा',y:'पिवळा',r:'लाल',n:'अनिश्चित'}[k];
+    t=`नमस्कार. आजचा मार्केट लाईट ${lt} आहे. `;
+    if(MK&&MK.light==='r')t+='नवे ट्रेड टाळा. ';
+    if(!sg.length)t+='आज चांगला सिग्नल नाही.';
+    else{
+      t+=`आज ${sg.length} चांगले सिग्नल आहेत. `;
+      sg.forEach((x,i)=>{const g=x.sig;t+=`${i+1}. ${x.sym}, ग्रेड ${g.grade}. एंट्री ${Math.round(g.entry)}, स्टॉपलॉस ${Math.round(g.sl)}, टार्गेट ${Math.round(g.tgt)}. `});
+    }
+    const open=S.trades.filter(q=>q.status==='open');
+    if(open.length)t+=`तुझे ${open.length} ट्रेड ओपन आहेत.`;
+    t+=' हा फक्त अभ्यासासाठी आहे, गुंतवणूक सल्ला नाही.';
   }
-  const open=S.trades.filter(q=>q.status==='open');
-  if(open.length)t+=`तुझे ${open.length} ट्रेड ओपन आहेत.`;
-  t+=' हा फक्त अभ्यासासाठी आहे, गुंतवणूक सल्ला नाही.';
   const u=new SpeechSynthesisUtterance(t);
-  u.lang='mr-IN';
+  u.lang=en?'en-IN':'mr-IN';
   const vs=ss.getVoices?ss.getVoices():[];
-  const v=vs.find(q=>/^mr/i.test(q.lang))||vs.find(q=>/^hi/i.test(q.lang));
+  const v=en?(vs.find(q=>/^en[-_]IN/i.test(q.lang))||vs.find(q=>/^en/i.test(q.lang))):(vs.find(q=>/^mr/i.test(q.lang))||vs.find(q=>/^hi/i.test(q.lang)));
   if(v){u.voice=v;u.lang=v.lang}
   u.rate=0.95;
   ss.cancel();ss.speak(u);toast('ऐका… (पुन्हा दाबलं तर थांबेल)');
@@ -1341,7 +1793,7 @@ function speakBrief(){
 function dictate(id){
   const SR=typeof window!=='undefined'&&(window.SpeechRecognition||window.webkitSpeechRecognition);
   if(!SR){toast('या ब्राउझरमध्ये आवाजातून लिहिणं चालत नाही');return}
-  const r=new SR();r.lang='mr-IN';r.interimResults=false;
+  const r=new SR();r.lang=S.lang==='en'?'en-IN':'mr-IN';r.interimResults=false;
   r.onresult=e=>{const t=e.results[0][0].transcript,el=$(id);if(el)el.value=(el.value?el.value+' ':'')+t};
   r.onerror=()=>toast('ऐकू आलं नाही, पुन्हा प्रयत्न कर');
   r.start();toast('बोल…');
@@ -1381,10 +1833,10 @@ async function shareSig(sym){
   });
   c.fillStyle=tx;c.font='600 38px '+F_;c.fillText(sigQtyTxt(g)+' · स्कोअर '+g.score,60,770);
   c.fillStyle=mu;c.font='500 34px '+F_;
-  let y=wrapText(c,'कारण: '+g.why.join(' · '),60,840,960,48);
-  if(g.warn.length){c.fillStyle='#f5a524';y=wrapText(c,'⚠ '+g.warn.join(' · '),60,y+10,960,48)}
+  let y=wrapText(c,T('कारण: '+g.why.join(' · ')),60,840,960,48);
+  if(g.warn.length){c.fillStyle='#f5a524';y=wrapText(c,T('⚠ '+g.warn.join(' · ')),60,y+10,960,48)}
   const d=typeof dnaFor==='function'?dnaFor(x):null;
-  if(d){c.fillStyle=mu;wrapText(c,`📊 इतिहासात ${d.a.n} सेटअप: 10 दिवसांत सरासरी ${sg1(d.a.r10)}, टार्गेट ${d.a.T.toFixed(0)}%, SL ${d.a.S.toFixed(0)}%`,60,y+20,960,46)}
+  if(d){c.fillStyle=mu;wrapText(c,T(`📊 इतिहासात ${d.a.n} सेटअप: 10 दिवसांत सरासरी ${sg1(d.a.r10)}, टार्गेट ${d.a.T.toFixed(0)}%, SL ${d.a.S.toFixed(0)}%`),60,y+20,960,46)}
   c.fillStyle=mu;c.font='500 28px '+F_;c.fillText('फक्त अभ्यासासाठी, गुंतवणूक सल्ला नाही.',60,1290);
   const text=`${sym} (ग्रेड ${g.grade}) एंट्री ${f2(g.entry)}, SL ${f2(g.sl)}, टार्गेट ${f2(g.tgt)}, R:R 1:${g.rr.toFixed(1)}. फक्त अभ्यासासाठी.`;
   cv.toBlob(async blob=>{
@@ -1429,7 +1881,7 @@ async function askCoach(q){
   try{
     const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.coachKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({
       model:'claude-haiku-5-5',max_tokens:700,
-      system:'तू मराठीत बोलणारा स्विंग ट्रेडिंग शिकवणारा कोच आहेस. वापरकर्ता 5-10 दिवसांच्या होल्डचे Nifty स्टॉक्स ट्रेड करतो. फक्त खाली दिलेला ॲप डेटा वापर, आकडे स्वतः बनवू नकोस. नफ्याची हमी देऊ नकोस, रिस्क आणि SL ची आठवण करून दे. उत्तर सोपं, छोटं (जास्तीत जास्त 8-10 ओळी) आणि मराठीत दे. हा गुंतवणूक सल्ला नाही हे गरज असेल तेव्हा सांग.\nॲप डेटा: '+coachCtx(),
+      system:(S.lang==='en'?'You are a swing-trading coach. The user trades Nifty stocks held 5-10 days. Use only the app data below, never invent numbers. Never promise profit; remind about risk and stop-loss. Keep the answer simple and short (max 8-10 lines) and reply in English. Say this is not investment advice when relevant.\nApp data: ':'तू मराठीत बोलणारा स्विंग ट्रेडिंग शिकवणारा कोच आहेस. वापरकर्ता 5-10 दिवसांच्या होल्डचे Nifty स्टॉक्स ट्रेड करतो. फक्त खाली दिलेला ॲप डेटा वापर, आकडे स्वतः बनवू नकोस. नफ्याची हमी देऊ नकोस, रिस्क आणि SL ची आठवण करून दे. उत्तर सोपं, छोटं (जास्तीत जास्त 8-10 ओळी) आणि मराठीत दे. हा गुंतवणूक सल्ला नाही हे गरज असेल तेव्हा सांग.\nॲप डेटा: ')+coachCtx(),
       messages:CH.map(m=>({role:m.r,content:m.c}))
     })});
     const j=await res.json();
