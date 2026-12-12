@@ -158,7 +158,13 @@ input[type=checkbox]{width:auto;margin:0 9px 0 0;accent-color:var(--acc)}
 <nav id="nav"></nav>
 <div id="toast"></div>
 <script>
+function __showErr(m){try{var d=document.getElementById('errbox');if(!d){d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#7a1f2b;color:#fff;padding:10px 12px;border-radius:10px;font:12px/1.4 monospace;white-space:pre-wrap;max-height:40vh;overflow:auto';d.onclick=function(){d.style.display='none'};document.body.appendChild(d)}d.style.display='block';d.textContent=(d.textContent+'\n'+m).slice(-1200)}catch(e){}}
+window.addEventListener('error',function(e){__showErr('ERR: '+e.message+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno)});
+window.addEventListener('unhandledrejection',function(e){__showErr('REJ: '+(e.reason&&e.reason.message||e.reason))});
+</script>
+<script>
 const $=id=>document.getElementById(id);
+function sf(fn,...a){try{return fn(...a)}catch(e){if(typeof __showErr==='function')__showErr('SEC '+(fn&&fn.name)+': '+e.message);return ''}}
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=v=>Math.round(v*100)/100;
 const f2=v=>v==null||isNaN(v)?'-':Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -267,7 +273,7 @@ function analyze(sym){
     above=lv.find(e=>e[1]>last.c)||null;
   }
   const strength=['W','M','Q','H','Y'].filter(k=>T[k]&&T[k].st==='close').length;
-  const o={sym,last,chg:(last.c/prev.c-1)*100,T,vr,ma20:ma(20),ma50:ma(50),strongDay:strong(last.o,last.h,last.l,last.c),strongWeek:strong(W.o,W.h,W.l,W.c),wk:W,piv,pmHLC,above,below,strength,candles:c,sector:secOf(sym),quiet:quietRatio(c),rs:rsOf(c),atr:atrOf(c)};
+  const o={sym,last,chg:(last.c/prev.c-1)*100,T,vr,ma20:ma(20),ma50:ma(50),strongDay:strong(last.o,last.h,last.l,last.c),strongWeek:strong(W.o,W.h,W.l,W.c),wk:W,piv,pmHLC,above,below,strength,candles:c,sector:secOf(sym),quiet:quietRatio(c),rs:rsOf(c),atr:sf(atrOf,c)||null};
   o.sig=signalOf(o);return o;
 }
 function charges(buy,sell,qty){
@@ -413,7 +419,8 @@ function render(){
   $('mk').innerHTML=`<i class="dot ${o?'on':''}"></i>${o?'मार्केट चालू':'मार्केट बंद'}`;
   $('rf').innerHTML=ic('refresh');$('th').innerHTML=ic('moon');langBtn();
   $('nav').innerHTML=TABS.map(t=>`<button class="${TAB===t[0]?'on':''}" onclick="go('${t[0]}')">${ic(t[1])}${t[2]}</button>`).join('');
-  $('app').innerHTML=({dash:vDash,scan:vScan,tools:vTools,port:vPort,data:vData})[TAB]();
+  let html;try{html=({dash:vDash,scan:vScan,tools:vTools,port:vPort,data:vData})[TAB]()}catch(e){html='<div class="p"><b>⚠ Error</b><div class="mut">'+esc(e.message)+'</div></div>';if(typeof __showErr==='function')__showErr('RENDER '+TAB+': '+e.message)}
+  $('app').innerHTML=html;
   if(TAB==='scan')renderList();
   if(TAB==='tools')toolsAfter();
 }
@@ -504,8 +511,8 @@ function detail(x){
   const lab={close:'✓ क्लोज वर',wick:'~ फक्त विक',near:'↗ जवळ',no:'खाली'};
   const rows=Object.keys(TN).map(k=>{const t=x.T[k];return `<tr><td>${TN[k]} हाय</td><td class="num">${t?f2(t.level):'डेटा कमी'}</td><td>${t?lab[t.st]:''}</td><td class="num">${t?(t.dist>=0?'+':'')+t.dist.toFixed(1)+'%':''}</td></tr>`}).join('');
   let h=`<div onclick="event.stopPropagation()" style="margin-top:10px">`;
-  if(x.sig)h+=sigDetail(x);
-  h+=fcBox(x);
+  if(x.sig)h+=sf(sigDetail,x);
+  h+=sf(fcBox,x);
   if(x.piv)h+=chartSVG(x.candles.slice(-60),Object.entries(x.piv).sort((a,b)=>b[1]-a[1]));
   h+=`<table style="margin-top:8px">${rows}</table>`;
   if(x.piv)h+=`<div class="mut" style="margin-top:6px">मंथली पिव्होट: P ${f2(x.piv.P)} · R1 ${f2(x.piv.R1)} · R2 ${f2(x.piv.R2)} · S1 ${f2(x.piv.S1)}${x.below?`<br>क्लोज <b>${x.below[0]}</b> वर${x.above?`, पुढचं टार्गेट <b>${x.above[0]}</b> (${f2(x.above[1])})`:''}`:''}</div>`;
@@ -817,11 +824,11 @@ function marketState(a){
 
 /* ग्रेड आणि मार्केटनुसार क्वांटिटी, रिझल्ट इशारा, रिपोर्टसाठी नोंद */
 function finishSignals(a){
-  buildIntel(a);MK=marketState(a);
+  sf(buildIntel,a);MK=marketState(a);
   const st=S.settings,mm=st.mktFilter?MK.mult:1;
   a.forEach(x=>{
     const g=x.sig;if(!g)return;
-    intelAdjust(x,g);
+    sf(intelAdjust,x,g);
     const gm=g.grade==='A'?1:g.grade==='B'?0.5:0;
     g.mult=gm*mm;
     let q=Math.floor(st.capital*st.riskPct/100*g.mult*(g.vf||1)/g.risk);
@@ -833,7 +840,7 @@ function finishSignals(a){
     }
   });
   logSignals(a);
-  fcLogRun(a);
+  sf(fcLogRun,a);
 }
 
 /* ---------- सिग्नलची नोंद आणि निकाल (रिपोर्ट कार्ड) ---------- */
@@ -869,13 +876,13 @@ function sigQtyTxt(g){
 function sigLv(g){return `<div class="lv"><div><span>एंट्री</span><b class="num">${f2(g.entry)}</b></div><div><span>SL</span><b class="num dn">${f2(g.sl)}</b></div><div><span>टार्गेट</span><b class="num up">${f2(g.tgt)}</b></div><div><span>R:R</span><b class="num">1:${g.rr.toFixed(1)}</b></div></div>`}
 function sigCard(x){
   const g=x.sig,nm=(R.meta[x.sym]&&R.meta[x.sym].n)||x.sector;
-  return `<div class="sg" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)"><div class="top"><div><span class="sym">${esc(x.sym)}</span><span class="gr g${g.grade}">${g.grade}</span><div class="nm">${esc(nm)}</div></div><div class="rr"><div class="num px">${f2(x.last.c)}</div>${chp(x.chg)}</div></div>${sigLv(g)}<div class="mut">${esc(sigQtyTxt(g))} · ${esc(g.why.join(' · '))}${g.warn.length?'<br><span class="y">⚠ '+esc(g.warn.join(' · '))+'</span>':''}</div>${dnaLine(x)}${intelChips(x)}</div>`;
+  return `<div class="sg" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)"><div class="top"><div><span class="sym">${esc(x.sym)}</span><span class="gr g${g.grade}">${g.grade}</span><div class="nm">${esc(nm)}</div></div><div class="rr"><div class="num px">${f2(x.last.c)}</div>${chp(x.chg)}</div></div>${sigLv(g)}<div class="mut">${esc(sigQtyTxt(g))} · ${esc(g.why.join(' · '))}${g.warn.length?'<br><span class="y">⚠ '+esc(g.warn.join(' · '))+'</span>':''}</div>${dnaLine(x)}${sf(intelChips,x)}</div>`;
 }
 function sigDetail(x){
   const g=x.sig;
   let h=sigLv(g)+`<div class="mut">${esc(sigQtyTxt(g))} · ग्रेड ${g.grade} (स्कोअर ${g.score})${x.rs!=null?' · Nifty पेक्षा '+(x.rs>=0?'+':'')+x.rs.toFixed(1)+'%':''}${x.quiet!=null?' · शांतता '+x.quiet.toFixed(2):''}</div>`;
   if(g.warn.length)h+=`<div class="y">⚠ ${esc(g.warn.join(' · '))}</div>`;
-  h+=intelBox(x);
+  h+=sf(intelBox,x);
   h+=dnaBox(x);
   h+=`<div><button class="sm" data-s="${esc(x.sym)}" onclick="shareSig(this.dataset.s)">WhatsApp शेअर</button></div>`;
   return h;
@@ -979,7 +986,7 @@ function scanHist(){
       while(i<syms.length&&Date.now()-t0<25){scanStock(syms[i],H.st[syms[i]],ev);i++}
       H.prog=Math.round(i/Math.max(1,syms.length)*100);
       if(i<syms.length)setTimeout(step,0);
-      else{H.ev=ev;H.agg=buildAgg(ev);learnBuild();AC=null;fcBuild();resolve(ev);histDone()}
+      else{H.ev=ev;H.agg=buildAgg(ev);sf(learnBuild);AC=null;sf(fcBuild);resolve(ev);histDone()}
     };
     step();
   });
@@ -1067,7 +1074,7 @@ function vRep(){
     if(v1&&v0)h+=`<div class="mut" style="margin-top:4px">व्हॉल्यूमचा फरक (3M हाय): व्हॉल्यूमसह 10 दिवसांत ${sg1(v1.r10)}, व्हॉल्यूम शिवाय ${sg1(v0.r10)}.</div>`;
     h+=`<div class="mut" style="margin-top:6px">हा इतिहास आहे. चार्जेस आणि स्लिपेज धरलेले नाहीत.</div>`;
   }
-  return h+'</div>'+fcReportCard()+learnCard();
+  return h+'</div>'+sf(fcReportCard)+sf(learnCard);
 }
 
 /* ---------- टाइम मशीन गेम ---------- */
@@ -1212,9 +1219,9 @@ function vDash(){
   h+='</div>';
   if(cooldown())h+=`<div class="warn">⚠ सलग 2 तोटे झाले आहेत. आज नवा ट्रेड घेऊ नकोस, आधी जर्नल बघ आणि शांत हो.</div>`;
   if(+today().slice(8,10)<=3)h+=`<div class="warn" style="color:var(--acc2);border-color:var(--acc2);background:rgba(106,168,255,.1)">📅 नवा महिना सुरू झाला: मंथली पिव्होट लेव्हल्स आपोआप नव्या महिन्याचे झाले आहेत.</div>`;
-  h+=lightCard();
-  h+=pulseCard();
-  h+=fcBoard(a);
+  h+=sf(lightCard);
+  h+=sf(pulseCard);
+  h+=sf(fcBoard,a);
   /* ब्रेकआउट रडार */
   const cnt={};Object.keys(TN).forEach(k=>cnt[k]=a.filter(x=>x.T[k]&&x.T[k].st==='close').length);
   const mxc=Math.max(1,...Object.values(cnt));
@@ -1228,7 +1235,7 @@ function vDash(){
   /* सेक्टर नक्कल */
   const sy=sympathy(a);
   if(sy.length)h+=`<div class="sec"><h2>सेक्टर नक्कल: पुढचे उमेदवार</h2><span class="mut">लीडर पळाला, हे मागे</span></div>`+sy.map(s=>`<div class="p"><b>${esc(s.sec)}</b><div class="mut">लीडर: ${s.lead.slice(0,4).map(x=>esc(x.sym)).join(', ')}</div>${s.lag.map(x=>`<div class="li" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)" style="padding:8px 0"><div class="l sym" style="font-size:13px">${esc(x.sym)}</div><span class="mut">3M हायला ${Math.abs(x.T.Q.dist).toFixed(1)}% बाकी</span>${chp(x.chg)}</div>`).join('')}</div>`).join('');
-  h+=rotCard()+baseCard(a);
+  h+=sf(rotCard)+sf(baseCard,a);
   /* पिव्होटच्या जवळ */
   const pn=pivNear(a);
   if(pn.length)h+=`<div class="sec"><h2>मंथली पिव्होटच्या जवळ</h2><span class="mut">लेव्हलच्या 1.2% आत</span></div><div class="p" style="padding:4px 14px">${pn.map(o=>`<div class="li" data-s="${esc(o.x.sym)}" onclick="goStock(this.dataset.s)"><div class="l"><div class="sym">${esc(o.x.sym)}</div><div class="nm">${o.b.k} ${f2(o.b.v)}</div></div><div class="rr"><div class="num px">${f2(o.x.last.c)}</div><span class="mut">${o.b.d>=0?'लेव्हल '+o.b.d.toFixed(1)+'% वर':'लेव्हलच्या '+Math.abs(o.b.d).toFixed(1)+'% वर क्लोज'}</span></div></div>`).join('')}</div>`;
@@ -1310,7 +1317,7 @@ function vPort(){
     open.forEach(t=>{const c=curP(t);inv+=t.entry*t.qty;val+=c*t.qty;risk+=Math.max(0,t.entry-t.sl)*t.qty;const s=secOf(t.sym);sec[s]=(sec[s]||0)+1});
     const pnl=val-inv,heat=risk/S.settings.capital*100,mxs=Math.max(...Object.values(sec));
     h+=`<div class="p"><div class="mut">एकूण ओपन नफा/तोटा</div><div class="top"><b class="num ${pnl>=0?'up':'dn'}" style="font-size:26px;letter-spacing:-.03em">${inr(pnl)}</b>${chp(pnl/inv*100)}</div><div class="mut">गुंतवणूक ${inr(inv)} · सगळे SL हिट झाले तर कमाल तोटा ${inr(-risk)} (भांडवलाचा ${heat.toFixed(1)}%)</div>${open.length>=5?'<div class="warn">⚠ 5+ ओपन ट्रेड आहेत. नवे घेताना काळजी घे.</div>':''}${mxs>=3?'<div class="warn">⚠ एकाच सेक्टरचे 3+ ट्रेड आहेत.</div>':''}</div>`;
-    h+=portIntel(open);
+    h+=sf(portIntel,open);
     h+=open.map(t=>{
       const c=curP(t),p=(c-t.entry)*t.qty,held=tdBetween(t.date,today()),left=t.plan-held;
       let b='';
@@ -1323,13 +1330,13 @@ function vPort(){
 <div class="mut">एंट्री ${f2(t.entry)} × ${t.qty} · आत्ताचा भाव ${f2(c)}</div><div class="mut">SL ${f2(t.sl)} · टार्गेट ${t.tgt?f2(t.tgt):'-'} · ${esc(t.setup||'')}</div>
 <div style="margin-top:4px">दिवस ${held}/${t.plan} · ${left>0?'आणखी '+left+' दिवस (एक्झिट '+addTD(t.date,t.plan)+')':'<b class="y">एक्झिटची वेळ झाली</b>'}</div>
 ${ts?`<div class="up" style="margin-top:4px">🔒 SL ${f2(ts.v)} वर सरकव: ${esc(ts.why)} <button class="sm" data-id="${t.id}" onclick="applyTrail(this.dataset.id)">लागू करा</button></div>`:''}
-${manageHTML(t)}
+${sf(manageHTML,t)}
 ${evd!=null&&evd>=0&&evd<=Math.max(14,t.plan*2)?`<div class="y" style="margin-top:4px">📅 रिझल्ट ${ev} (${evd} दिवसांत). होल्डमध्ये धोका!</div>`:''}
 <div><button class="sm" data-id="${t.id}" onclick="setPrice(this.dataset.id)">भाव बदला</button><button class="sm" data-id="${t.id}" onclick="setSL(this.dataset.id)">SL बदला</button><button class="sm" data-id="${t.id}" onclick="closeTrade(this.dataset.id)">बंद करा</button><button class="sm" data-id="${t.id}" onclick="delTrade(this.dataset.id)">डिलीट</button></div></div>`;
     }).join('');
     return h;
   }
-  h+=weekReport(cl);h+=mistakeCard(cl);
+  h+=weekReport(cl);h+=sf(mistakeCard,cl);
   const js=jstats(cl);
   if(!js)return h+'<div class="p empty"><b>अजून बंद ट्रेड नाही</b>ट्रेड बंद केल्यावर इथे जर्नल आणि आकडेवारी दिसेल.</div>';
   h+=`<div class="p"><table><tr><td>एकूण ट्रेड्स</td><td class="num">${js.n}</td></tr><tr><td>विन रेट</td><td class="num"><b>${js.wr.toFixed(0)}%</b> (${js.wins}/${js.n})</td></tr><tr><td>सरासरी नफा / तोटा</td><td class="num"><span class="g">${inr(js.avgW)}</span> / <span class="r">${inr(js.avgL)}</span></td></tr><tr><td>Profit factor</td><td class="num">${js.pf===Infinity?'∞':js.pf.toFixed(2)}</td></tr><tr><td>सरासरी होल्ड</td><td class="num">${js.hold.toFixed(1)} दिवस</td></tr><tr><td>एकूण नेट (चार्जेस नंतर)</td><td class="num"><b class="${js.net>=0?'g':'r'}">${inr(js.net)}</b></td></tr></table>
