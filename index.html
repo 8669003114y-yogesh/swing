@@ -192,7 +192,7 @@ function load(){
   j.settings=Object.assign({},DEF,j.settings||{});
   j.theme=j.theme||'dark';
   j.sigLog=j.sigLog||[];j.game=j.game||{p:0,w:0,sum:0};j.watch=j.watch||[];j.coachKey=j.coachKey||'';
-  j.lang=j.lang==='en'?'en':'mr';
+  j.lang=j.lang==='en'?'en':'mr';j.fcLog=j.fcLog||[];
   return j;
 }
 let S=load();
@@ -505,6 +505,7 @@ function detail(x){
   const rows=Object.keys(TN).map(k=>{const t=x.T[k];return `<tr><td>${TN[k]} हाय</td><td class="num">${t?f2(t.level):'डेटा कमी'}</td><td>${t?lab[t.st]:''}</td><td class="num">${t?(t.dist>=0?'+':'')+t.dist.toFixed(1)+'%':''}</td></tr>`}).join('');
   let h=`<div onclick="event.stopPropagation()" style="margin-top:10px">`;
   if(x.sig)h+=sigDetail(x);
+  h+=fcBox(x);
   if(x.piv)h+=chartSVG(x.candles.slice(-60),Object.entries(x.piv).sort((a,b)=>b[1]-a[1]));
   h+=`<table style="margin-top:8px">${rows}</table>`;
   if(x.piv)h+=`<div class="mut" style="margin-top:6px">मंथली पिव्होट: P ${f2(x.piv.P)} · R1 ${f2(x.piv.R1)} · R2 ${f2(x.piv.R2)} · S1 ${f2(x.piv.S1)}${x.below?`<br>क्लोज <b>${x.below[0]}</b> वर${x.above?`, पुढचं टार्गेट <b>${x.above[0]}</b> (${f2(x.above[1])})`:''}`:''}</div>`;
@@ -832,6 +833,7 @@ function finishSignals(a){
     }
   });
   logSignals(a);
+  fcLogRun(a);
 }
 
 /* ---------- सिग्नलची नोंद आणि निकाल (रिपोर्ट कार्ड) ---------- */
@@ -977,7 +979,7 @@ function scanHist(){
       while(i<syms.length&&Date.now()-t0<25){scanStock(syms[i],H.st[syms[i]],ev);i++}
       H.prog=Math.round(i/Math.max(1,syms.length)*100);
       if(i<syms.length)setTimeout(step,0);
-      else{H.ev=ev;H.agg=buildAgg(ev);learnBuild();AC=null;resolve(ev);histDone()}
+      else{H.ev=ev;H.agg=buildAgg(ev);learnBuild();AC=null;fcBuild();resolve(ev);histDone()}
     };
     step();
   });
@@ -1065,7 +1067,7 @@ function vRep(){
     if(v1&&v0)h+=`<div class="mut" style="margin-top:4px">व्हॉल्यूमचा फरक (3M हाय): व्हॉल्यूमसह 10 दिवसांत ${sg1(v1.r10)}, व्हॉल्यूम शिवाय ${sg1(v0.r10)}.</div>`;
     h+=`<div class="mut" style="margin-top:6px">हा इतिहास आहे. चार्जेस आणि स्लिपेज धरलेले नाहीत.</div>`;
   }
-  return h+'</div>'+learnCard();
+  return h+'</div>'+fcReportCard()+learnCard();
 }
 
 /* ---------- टाइम मशीन गेम ---------- */
@@ -1212,6 +1214,7 @@ function vDash(){
   if(+today().slice(8,10)<=3)h+=`<div class="warn" style="color:var(--acc2);border-color:var(--acc2);background:rgba(106,168,255,.1)">📅 नवा महिना सुरू झाला: मंथली पिव्होट लेव्हल्स आपोआप नव्या महिन्याचे झाले आहेत.</div>`;
   h+=lightCard();
   h+=pulseCard();
+  h+=fcBoard(a);
   /* ब्रेकआउट रडार */
   const cnt={};Object.keys(TN).forEach(k=>cnt[k]=a.filter(x=>x.T[k]&&x.T[k].st==='close').length);
   const mxc=Math.max(1,...Object.values(cnt));
@@ -1744,6 +1747,176 @@ function learnCard(){
   const vf=LRN.f.find(f=>f.k==='vh');
   if(vf&&vf.ok)h+=`<div class="mut">${tx('व्हॉल्यूमसह फसण्याचा दर '+vf.fw.toFixed(0)+'%, व्हॉल्यूम शिवाय '+vf.fo.toFixed(0)+'%.','Failure rate with volume '+vf.fw.toFixed(0)+'%, without volume '+vf.fo.toFixed(0)+'%.')}</div>`;
   return h+'</div>';
+}
+
+</script>
+<script>
+/* ===== फोरकास्ट: सगळे इंडिकेटर्स मिळून पुढच्या 5 दिवसांचा कौल (वर/खाली), शक्यता आणि दोन्ही बाजूचे टार्गेट ===== */
+let FC=null,FCT='up';
+const FC_EDGES=[-1.01,-.5,-.3,-.15,0,.15,.3,.5,1.01];
+const fcBin=s=>{for(let b=0;b<8;b++)if(s<FC_EDGES[b+1])return b;return 7};
+const FC_NM={t20:['MA20 शी तुलना','Price vs MA20'],t50:['MA50 शी तुलना','Price vs MA50'],x:['MA20 आणि MA50','MA20 vs MA50'],rsi:['RSI','RSI'],macd:['MACD','MACD'],mom:['गती (20 दिवस)','Momentum (20 days)'],brk:['60 दिवसांचा हाय/लो','60-day high/low'],vol:['व्हॉल्यूम आणि दिशा','Volume with direction'],cdl:['आजची कॅन्डल','Today\'s candle'],mkt:['मार्केट लाईट','Market light'],sec:['सेक्टर रोटेशन','Sector rotation'],rs:['Nifty पेक्षा ताकद','Strength vs Nifty'],base:['बेस पॅटर्न','Base pattern']};
+
+/* ---------- इंडिकेटर्सच्या मालिका (एकदाच काढतो) ---------- */
+function fcSeries(c,h,l,v){
+  const n=c.length,pre=[0];
+  for(let i=0;i<n;i++)pre.push(pre[i]+c[i]);
+  const ma=k=>i=>i>=k-1?(pre[i+1]-pre[i+1-k])/k:null;
+  const rsi=new Array(n).fill(null);
+  let ag=0,al=0;
+  for(let i=1;i<=14&&i<n;i++){const d=c[i]-c[i-1];if(d>0)ag+=d;else al-=d}
+  ag/=14;al/=14;
+  if(n>14)rsi[14]=al===0?100:100-100/(1+ag/al);
+  for(let i=15;i<n;i++){const d=c[i]-c[i-1];ag=(ag*13+(d>0?d:0))/14;al=(al*13+(d<0?-d:0))/14;rsi[i]=al===0?100:100-100/(1+ag/al)}
+  const ema=p=>{const k=2/(p+1),o=new Array(n);o[0]=c[0];for(let i=1;i<n;i++)o[i]=c[i]*k+o[i-1]*(1-k);return o};
+  const e12=ema(12),e26=ema(26),m=e12.map((q,i)=>q-e26[i]),sg=new Array(n);
+  sg[0]=m[0];for(let i=1;i<n;i++)sg[i]=m[i]*0.2+sg[i-1]*0.8;
+  const hist=m.map((q,i)=>q-sg[i]);
+  const tr=new Array(n).fill(0);
+  for(let i=1;i<n;i++)tr[i]=Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1]));
+  const atr=new Array(n).fill(null);
+  {let s=0;for(let i=1;i<n;i++){s+=tr[i];if(i>14)s-=tr[i-14];if(i>=14)atr[i]=s/14}}
+  const vp=[0];for(let i=0;i<n;i++)vp.push(vp[i]+(v[i]||0));
+  return{c,h,l,v,n,ma20:ma(20),ma50:ma(50),rsi,hist,atr,vp};
+}
+/* प्रत्येक इंडिकेटरचा कौल: -1 (खाली) ते +1 (वर) आणि त्याचं वजन */
+function fcVotes(S,i){
+  const{c,h,l,v}=S,m20=S.ma20(i),m50=S.ma50(i);
+  if(m50==null||i<60||S.atr[i]==null||S.rsi[i]==null)return null;
+  const vt=[],add=(k,val,w)=>vt.push({k,v:Math.max(-1,Math.min(1,val)),w});
+  add('t20',c[i]>m20?1:-1,1);
+  add('t50',c[i]>m50?1:-1,1.2);
+  add('x',m20>m50?1:-1,0.8);
+  const r=S.rsi[i];
+  add('rsi',r>=75?-0.3:r>=55?(r-55)/20:r<=30?0.2:r<45?-(45-r)/15:0,1);
+  const hs=S.hist[i],hp=S.hist[i-1];
+  add('macd',hs>0?(hs>hp?1:0.4):(hs<hp?-1:-0.4),1);
+  add('mom',((c[i]/c[i-20]-1)*100)/8,0.8);
+  let hi=-Infinity,lo=Infinity;
+  for(let j=i-60;j<i;j++){if(h[j]>hi)hi=h[j];if(l[j]<lo)lo=l[j]}
+  add('brk',c[i]>hi?1:c[i]>=hi*0.97?0.5:c[i]<lo?-1:c[i]<=lo*1.03?-0.5:0,1.2);
+  const va=(S.vp[i]-S.vp[i-20])/20,vr=va>0?v[i]/va:1,up=c[i]>c[i-1];
+  add('vol',vr>=1.5?(up?1:-1):0,1);
+  const rg=h[i]-l[i],cp=rg>0?(c[i]-l[i])/rg:0.5;
+  add('cdl',cp>0.7?0.5:cp<0.3?-0.5:0,0.5);
+  return vt;
+}
+const fcScore=vt=>{let a=0,b=0;vt.forEach(x=>{a+=x.v*x.w;b+=x.w});return a/b};
+
+/* ---------- इतिहासावरून कसोटी: प्रत्येक कौलानंतर पुढचे 5 दिवस काय झालं ---------- */
+function fcBuild(){
+  if(H.status!=='ok')return;
+  const bins=FC_EDGES.slice(1).map(()=>({n:0,u:0,r:0,mf:0,ma:0})),syms=Object.keys(H.st);let k=0;
+  const step=()=>{
+    const t0=Date.now();
+    while(k<syms.length&&Date.now()-t0<25){
+      const s=H.st[syms[k++]],S=fcSeries(s.c,s.h,s.l,s.v);
+      for(let i=60;i<S.n-5;i++){
+        const vt=fcVotes(S,i);if(!vt)continue;
+        const b=bins[fcBin(fcScore(vt))],a=S.atr[i];
+        if(!(a>0))continue;
+        let mx=-Infinity,mn=Infinity;
+        for(let j=i+1;j<=i+5;j++){if(S.h[j]>mx)mx=S.h[j];if(S.l[j]<mn)mn=S.l[j]}
+        const f=S.c[i+5]/S.c[i]-1;
+        b.n++;if(f>0)b.u++;b.r+=f;b.mf+=(mx-S.c[i])/a;b.ma+=(S.c[i]-mn)/a;
+      }
+    }
+    if(k<syms.length)setTimeout(step,0);
+    else{
+      FC={bins:bins.map(b=>b.n?{n:b.n,pu:b.u/b.n,r5:b.r/b.n,mfe:b.mf/b.n,mae:b.ma/b.n}:null),n:bins.reduce((s,b)=>s+b.n,0)};
+      AC=null;if(TAB==='dash'||TAB==='scan')render();
+    }
+  };
+  step();
+}
+
+/* ---------- एका स्टॉकचं फोरकास्ट ---------- */
+function fcOf(x){
+  if(x.fc!==undefined)return x.fc;
+  const cs=x.candles.slice(-200),n=cs.length;
+  if(n<70)return x.fc=null;
+  const S=fcSeries(cs.map(k=>k.c),cs.map(k=>k.h),cs.map(k=>k.l),cs.map(k=>k.v)),vt=fcVotes(S,n-1);
+  if(!vt)return x.fc=null;
+  const s=fcScore(vt),all=vt.slice();
+  /* बाजार, सेक्टर, RS, बेस: हे इतिहासात तपासलेले नाहीत, म्हणून शक्यतेत फक्त थोडा बदल करतात */
+  const ex=[];
+  if(MK&&MK.light!=='n')ex.push({k:'mkt',v:MK.light==='g'?0.6:MK.light==='r'?-1:0,w:1});
+  const r=INT.rotBy&&INT.rotBy[x.sector];
+  if(r)ex.push({k:'sec',v:r.q==='L'?1:r.q==='I'?0.4:r.q==='W'?-0.3:-1,w:0.8});
+  if(x.rs!=null)ex.push({k:'rs',v:Math.max(-1,Math.min(1,x.rs/10)),w:0.8});
+  if(x.base)ex.push({k:'base',v:x.base.state==='broke'?1:0.5,w:0.6});
+  let exs=0;if(ex.length){let a=0,b=0;ex.forEach(q=>{a+=q.v*q.w;b+=q.w});exs=a/b}
+  const bin=FC&&FC.bins[fcBin(s)],cal=!!(bin&&bin.n>=30);
+  let pu=cal?bin.pu*100:50+s*30;
+  pu=Math.max(5,Math.min(95,pu+exs*8));
+  const dir=pu>=56?'U':pu<=44?'D':'F',c0=cs[n-1].c,atr=S.atr[n-1];
+  const mfe=Math.max(0.8,cal?bin.mfe:1.5),mae=Math.max(0.8,cal?bin.mae:1.5);
+  const votes=all.concat(ex);
+  const agree=[votes.filter(q=>q.v>=0.2).length,votes.filter(q=>q.v<=-0.2).length,votes.length];
+  const evd=R.events&&R.events[x.sym]?Math.round((D(R.events[x.sym])-D(today()))/864e5):null;
+  return x.fc={s,pu,dir,up:c0+mfe*atr,dn:c0-mae*atr,n:cal?bin.n:0,cal,votes,agree,r5:cal?bin.r5*100:null,atr,uncertain:evd!=null&&evd>=0&&evd<=5};
+}
+
+/* ---------- दिसणारं: डॅशबोर्डचा बोर्ड आणि स्टॉकचा तपशील ---------- */
+const fcBadge=f=>`<span class="cp ${f.dir==='U'?'up':f.dir==='D'?'dn':'nt'}">${f.dir==='U'?'▲':f.dir==='D'?'▼':'●'} ${f.dir==='D'?(100-f.pu).toFixed(0):f.pu.toFixed(0)}%</span>`;
+const fcDirTxt=f=>f.dir==='U'?tx('वर जाण्याची शक्यता','chance of going up'):f.dir==='D'?tx('खाली जाण्याची शक्यता','chance of going down'):tx('बाजूला (अनिश्चित)','sideways (unclear)');
+function fcBoard(a){
+  const rows=a.map(x=>({x,f:fcOf(x)})).filter(o=>o.f);
+  if(rows.length<5)return '';
+  const up=rows.filter(o=>o.f.dir==='U').sort((p,q)=>q.f.pu-p.f.pu),dn=rows.filter(o=>o.f.dir==='D').sort((p,q)=>p.f.pu-q.f.pu);
+  const list=(FCT==='up'?up:dn).slice(0,8);
+  let h=`<div class="sec"><h2>🔮 ${tx('फोरकास्ट: पुढचे 5 दिवस','Forecast: next 5 days')}</h2><span class="mut">${FC?tx('इतिहासावरून तपासलेलं · '+FC.n.toLocaleString('en-IN')+' नमुने',FC.n.toLocaleString('en-IN')+' historical samples'):tx('अंदाजे (इतिहास लोड होत आहे)','rough (history loading)')}</span></div>`;
+  h+=`<div class="seg"><span class="${FCT==='up'?'on':''}" onclick="FCT='up';render()">▲ ${tx('वर जाणारे','Going up')} (${up.length})</span><span class="${FCT==='dn'?'on':''}" onclick="FCT='dn';render()">▼ ${tx('खाली जाणारे','Going down')} (${dn.length})</span></div><div class="p" style="padding:4px 14px">`;
+  if(!list.length)h+=`<div class="empty">${tx('या बाजूला स्पष्ट कौल असलेला स्टॉक नाही.','No stock with a clear call on this side.')}</div>`;
+  h+=list.map(o=>{
+    const x=o.x,f=o.f,c0=x.last.c,nm=(R.meta[x.sym]&&R.meta[x.sym].n)||x.sector;
+    return `<div class="li" data-s="${esc(x.sym)}" onclick="goStock(this.dataset.s)"><div class="l"><div class="sym">${esc(x.sym)}${f.uncertain?' <span class="bdg y">'+tx('रिझल्ट जवळ','results near')+'</span>':''}</div><div class="nm">${esc(nm)}</div><div class="mut" style="margin-top:2px"><span class="up">↑ ${f2(f.up)} (+${((f.up/c0-1)*100).toFixed(1)}%)</span> · <span class="dn">↓ ${f2(f.dn)} (${((f.dn/c0-1)*100).toFixed(1)}%)</span></div></div><div class="rr"><div class="num px">${f2(c0)}</div>${fcBadge(f)}<div class="mut">${f.agree[f.dir==='D'?1:0]}/${f.agree[2]} ${tx('इंडिकेटर सहमत','indicators agree')}</div></div></div>`;
+  }).join('');
+  return h+`</div><div class="mut" style="margin:-4px 2px 8px">${tx('ही शक्यता आहे, हमी नाही. रिझल्ट किंवा बातमी याचा अंदाज यात येत नाही.','This is a probability, not a guarantee. Results or news are not captured.')}</div>`;
+}
+function fcBox(x){
+  const f=fcOf(x);if(!f)return '';
+  const c0=x.last.c,lo=f.dn,hi=f.up,pos=Math.max(2,Math.min(98,(c0-lo)/((hi-lo)||1)*100));
+  let h=`<div class="p" style="margin:8px 0 0;background:var(--s2)"><b>🔮 ${tx('फोरकास्ट (पुढचे 5 दिवस)','Forecast (next 5 days)')}</b>`;
+  h+=`<div class="top" style="margin-top:4px"><span style="font-size:20px;font-weight:700" class="${f.dir==='U'?'up':f.dir==='D'?'dn':''}">${f.dir==='U'?'▲':f.dir==='D'?'▼':'●'} ${(f.dir==='D'?100-f.pu:f.pu).toFixed(0)}%</span><span class="mut">${fcDirTxt(f)}</span></div>`;
+  h+=`<div style="position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--dn),var(--s1) 50%,var(--up));margin:12px 0 6px"><i style="position:absolute;left:${pos.toFixed(0)}%;top:-4px;width:3px;height:16px;background:var(--tx);border-radius:2px"></i></div>`;
+  h+=`<div class="top"><span class="dn num">↓ ${f2(f.dn)} (${((f.dn/c0-1)*100).toFixed(1)}%)</span><span class="mut">${tx('आत्ता','now')} ${f2(c0)}</span><span class="up num">↑ ${f2(f.up)} (+${((f.up/c0-1)*100).toFixed(1)}%)</span></div>`;
+  h+=`<table style="margin-top:8px">`+f.votes.map(q=>`<tr><td>${tx(FC_NM[q.k][0],FC_NM[q.k][1])}</td><td class="num ${q.v>=0.2?'g':q.v<=-0.2?'r':'mut'}">${q.v>=0.2?'▲ '+tx('वर','up'):q.v<=-0.2?'▼ '+tx('खाली','down'):'● '+tx('तटस्थ','neutral')}</td></tr>`).join('')+'</table>';
+  h+=`<div class="mut" style="margin-top:6px">${f.cal?tx('इतिहासात असा कौल '+f.n+' वेळा आला: 5 दिवसांत सरासरी '+sg1(f.r5)+'. टार्गेट म्हणजे त्या वेळी गाठलेली सरासरी उंची/खोली.','This call appeared '+f.n+' times in history: average '+sg1(f.r5)+' in 5 days. Targets are the average high/low reached then.'):tx('इतिहास अजून लोड होत आहे, हा अंदाज साधा आहे.','History is still loading; this is a rough estimate.')}</div>`;
+  if(f.uncertain)h+=`<div class="y">⚠ ${tx('रिझल्ट 5 दिवसांत आहे: फोरकास्ट अनिश्चित.','Results within 5 days: forecast is unreliable.')}</div>`;
+  return h+'</div>';
+}
+
+/* ---------- फोरकास्ट किती वेळा बरोबर ठरला ---------- */
+function fcLogRun(a){
+  if(!FC)return;
+  if(!S.fcLog)S.fcLog=[];
+  const have=new Set(S.fcLog.map(e=>e.sym+e.d));
+  const rows=a.map(x=>({x,f:fcOf(x)})).filter(o=>o.f&&o.f.dir!=='F');
+  const pick=[...rows.filter(o=>o.f.dir==='U').sort((p,q)=>q.f.pu-p.f.pu).slice(0,8),...rows.filter(o=>o.f.dir==='D').sort((p,q)=>p.f.pu-q.f.pu).slice(0,8)];
+  let add=0;
+  pick.forEach(o=>{
+    if(o.x.last.d===today()&&mktOpen())return;
+    const k=o.x.sym+o.x.last.d;if(have.has(k))return;
+    S.fcLog.push({d:o.x.last.d,sym:o.x.sym,dir:o.f.dir,e:r2(o.x.last.c),p:Math.round(o.f.dir==='D'?100-o.f.pu:o.f.pu)});add++;
+  });
+  if(add){if(S.fcLog.length>600)S.fcLog=S.fcLog.slice(-600);save()}
+}
+function fcEval(e){
+  const c=getC(e.sym);if(!c)return null;
+  const i=c.findIndex(r=>r[0]===e.d);if(i<0||!c[i+5])return null;
+  const ret=(c[i+5][4]/e.e-1)*100;
+  return{ok:e.dir==='U'?ret>0:ret<0,ret};
+}
+function fcReportCard(){
+  const log=(S.fcLog||[]).map(e=>({e,r:fcEval(e)})).filter(o=>o.r);
+  let h=`<div class="p"><b>🔮 ${tx('फोरकास्ट किती वेळा बरोबर ठरला','How often the forecast was right')}</b>`;
+  if(!log.length)return h+`<div class="mut">${tx('ॲप रोज वर आणि खाली जाणाऱ्या सर्वात ठाम 8-8 स्टॉक्सचा कौल नोंदवतं आणि 5 दिवसांनी तपासतं. निकाल इथे दिसतील.','Every day the app logs its 8 strongest up and 8 strongest down calls and checks them after 5 days. Results will show here.')}</div></div>`;
+  const ok=a=>a.filter(o=>o.r.ok).length;
+  const U=log.filter(o=>o.e.dir==='U'),Dn=log.filter(o=>o.e.dir==='D');
+  const row=(lbl,a)=>a.length?`<tr><td>${lbl}</td><td class="num">${a.length}</td><td class="num"><b class="${ok(a)/a.length>=0.5?'g':'r'}">${Math.round(ok(a)/a.length*100)}%</b></td></tr>`:'';
+  h+=`<table style="margin-top:6px"><tr><th>${tx('कौल','Call')}</th><th>${tx('तपासलेले','Checked')}</th><th>${tx('बरोबर','Right')}</th></tr>${row('▲ '+tx('वर','Up'),U)}${row('▼ '+tx('खाली','Down'),Dn)}${row(tx('एकूण','All'),log)}</table>`;
+  return h+`<div class="mut" style="margin-top:6px">${tx('50% म्हणजे नाणेफेकीएवढंच. ज्यांच्या आधी 60%+ येत नाही, त्यांच्यावर जास्त विश्वास ठेवू नकोस.','50% is no better than a coin toss. Do not rely on it much until it stays above 60%.')}</div></div>`;
 }
 
 </script>
