@@ -191,6 +191,11 @@ def main():
     with open(OUT_H, "w", encoding="utf-8") as f:
         json.dump(hist, f, separators=(",", ":"), ensure_ascii=False)
     print("लिहिलं:", OUT_H, round(os.path.getsize(OUT_H) / 1024), "KB")
+    try:  # इंट्राडे बॉट्ससाठी 15-मिनिटांचा डेटा (नाही चालला तरी बाकी ॲप चालतं)
+        import fetch_intraday
+        fetch_intraday.main(payload, now)
+    except Exception as e:  # noqa: BLE001
+        print("इंट्राडे वगळलं:", e)
 
 
 if __name__ == "__main__":
